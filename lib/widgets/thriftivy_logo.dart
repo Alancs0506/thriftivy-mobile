@@ -31,23 +31,34 @@ class ThriftivyLogo extends StatelessWidget {
         errorBuilder: (context, error, stackTrace) {
           return Tooltip(
             message: 'Logo asli belum ditambahkan ke ${AppConstants.logoAssetPath}',
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.image_outlined,
-                  size: size * 0.42,
-                  color: AppColors.coralRed,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Logo',
-                  style: AppStyles.labelBadge.copyWith(
-                    fontSize: 9,
-                    color: AppColors.brownMuted,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.image_outlined,
+                        size: size * 0.42,
+                        color: AppColors.coralRed,
+                      ),
+                      if (size >= 42) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Logo',
+                          style: AppStyles.labelBadge.copyWith(
+                            fontSize: 9,
+                            color: AppColors.brownMuted,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           );
         },

@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import '../models/dashboard_summary.dart';
+import '../models/user_role.dart';
+import '../routes/app_routes.dart';
+import '../services/auth_service.dart';
 import '../services/dashboard_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
+import '../widgets/app_drawer.dart';
 import '../widgets/placeholder_notice_banner.dart';
 import '../widgets/planned_module_card.dart';
 import '../widgets/section_header.dart';
@@ -11,16 +15,24 @@ import '../widgets/stock_status_card.dart';
 import '../widgets/summary_stat_card.dart';
 import '../widgets/thriftivy_logo.dart';
 
-/// Halaman Dashboard awal Thriftivy.
-/// Menampilkan identitas usaha, sapaan, ringkasan data contoh, dan rencana modul.
+/// Halaman Dashboard internal Thriftivy yang dilindungi oleh sesi role [AuthUser].
+/// Mempertahankan desain ringkasan Tahap 2 dengan tambahan Sidebar berbasis role.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final AuthUser currentUser;
+  final AuthService authService;
+
+  const DashboardScreen({
+    super.key,
+    required this.currentUser,
+    required this.authService,
+  });
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final DashboardService _dashboardService = DashboardService();
   late final DashboardOverview _overview;
 
@@ -30,14 +42,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _overview = _dashboardService.getInitialOverview();
   }
 
-  void _showPlannedModuleMessage(PlannedModuleItem module) {
+  void _showSnackBar(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            '${module.title} masih dalam tahap perencanaan (${module.stageLabel}).',
-          ),
+          content: Text(message),
           backgroundColor: AppColors.darkBrown,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -47,9 +57,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
   }
 
+  void _showPlannedModuleMessage(PlannedModuleItem module) {
+    _showSnackBar(
+      '${module.title} masih dalam tahap perencanaan (${module.stageLabel}).',
+    );
+  }
+
+  void _handleMenuSelection(AppMenuItem menu) {
+    Navigator.of(context).pop();
+
+    // Penegakan hak akses berdasarkan role (bukan sekadar menyembunyikan UI).
+    if (!widget.currentUser.role.canAccess(menu.id)) {
+      _showSnackBar(
+        'Akses ditolak: menu ${menu.title} hanya tersedia untuk Owner.',
+      );
+      return;
+    }
+
+    if (menu.id == AppMenuId.dashboard) {
+      return;
+    }
+
+    _showSnackBar(
+      'Menu ${menu.title} (akses ${widget.currentUser.role.displayName}) akan dikembangkan pada tahap selanjutnya.',
+    );
+  }
+
+  Future<void> _handleLogout() async {
+    Navigator.of(context).pop();
+    await widget.authService.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRoutes.login,
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: AppDrawer(
+        currentUser: widget.currentUser,
+        selectedMenu: AppMenuId.dashboard,
+        onSelectMenu: _handleMenuSelection,
+        onLogout: _handleLogout,
+        isSimulationMode: widget.authService.isSimulationMode,
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -140,7 +194,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildTopBrandHeader() {
     return Row(
       children: [
-        const ThriftivyLogo(size: 50),
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.pureWhite,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.warmBorder),
+          ),
+          child: IconButton(
+            key: const Key('dashboard_menu_button'),
+            tooltip: 'Buka menu navigasi',
+            onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            icon: const Icon(
+              Icons.menu_rounded,
+              color: AppColors.darkBrown,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        const ThriftivyLogo(size: 48),
         const SizedBox(width: 12),
         const Expanded(
           child: Column(
@@ -153,31 +224,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Text(
                 AppConstants.appTagline,
                 style: AppStyles.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: AppColors.peachLight,
-            borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
-            border: Border.all(color: AppColors.peach),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.verified_user_outlined,
-                size: 15,
-                color: AppColors.coralRedDark,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                AppConstants.defaultRoleLabel,
-                style: AppStyles.labelBadge.copyWith(
-                  color: AppColors.darkBrown,
-                ),
               ),
             ],
           ),
@@ -205,7 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
                 ),
                 child: Text(
-                  'Dashboard Internal',
+                  'Dashboard ${widget.currentUser.role.displayName}',
                   style: AppStyles.labelBadge.copyWith(
                     color: AppColors.pureWhite,
                   ),
@@ -215,7 +261,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            _overview.greetingTitle,
+            'Halo, ${widget.currentUser.name}!',
             style: AppStyles.titleLarge.copyWith(fontSize: 20),
           ),
           const SizedBox(height: 6),
@@ -244,7 +290,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Mitra Usaha: ${AppConstants.partnerName}',
+                    AppConstants.partnerName,
                     style: AppStyles.bodySmall,
                   ),
                 ),

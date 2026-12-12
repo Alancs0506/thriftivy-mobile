@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import '../models/dashboard_summary.dart';
+import '../models/user_role.dart';
+import '../services/product_service.dart';
 import '../theme/app_colors.dart';
 import '../utils/currency_formatter.dart';
 
-/// Service lokal sementara untuk menyediakan data contoh Dashboard.
-/// Catatan: Belum terhubung ke backend/API; seluruh angka bersifat placeholder.
+/// Service lokal sementara untuk menyediakan ringkasan Dashboard.
+/// Catatan: Belum terhubung ke backend/API; ringkasan produk diambil dari penyimpanan
+/// lokal sementara sedangkan booking & penjualan masih data contoh placeholder.
 class DashboardService {
-  DashboardOverview getInitialOverview() {
-    const availableCount = 16;
-    const bookedCount = 5;
-    const soldCount = 3;
-    const totalProducts = availableCount + bookedCount + soldCount;
+  DashboardOverview getInitialOverview({ProductSummaryCounts? productCounts}) {
+    final availableCount = productCounts?.available ?? 16;
+    final bookedCount = productCounts?.booked ?? 5;
+    final soldCount = productCounts?.sold ?? 3;
+    final totalProducts =
+        productCounts?.total ?? (availableCount + bookedCount + soldCount);
+    final isFromLocalProducts = productCounts != null;
     const sampleSalesAmount = 1850000;
 
     return DashboardOverview(
@@ -19,29 +24,29 @@ class DashboardService {
           'Pantau ringkasan produk thrift unik, stok, booking live/chat, dan penjualan dalam satu tempat.',
       isUsingPlaceholderData: true,
       metrics: [
-        const DashboardMetric(
+        DashboardMetric(
           id: 'products',
           title: 'Total Produk',
           value: '$totalProducts item',
           subtitle: 'Katalog thrift (1 stok/barang)',
-          badgeLabel: 'Data Contoh',
+          badgeLabel: isFromLocalProducts ? 'Data Lokal' : 'Data Contoh',
           icon: Icons.checkroom_rounded,
           accentColor: AppColors.coralRed,
           iconBgColor: AppColors.peachLight,
-          isPlaceholder: true,
+          isPlaceholder: !isFromLocalProducts,
         ),
-        const DashboardMetric(
+        DashboardMetric(
           id: 'stock',
           title: 'Stok Available',
           value: '$availableCount pcs',
           subtitle: 'Siap dijual atau di-booking',
-          badgeLabel: 'Data Contoh',
+          badgeLabel: isFromLocalProducts ? 'Data Lokal' : 'Data Contoh',
           icon: Icons.inventory_2_rounded,
           accentColor: AppColors.statusAvailable,
           iconBgColor: AppColors.statusAvailableBg,
-          isPlaceholder: true,
+          isPlaceholder: !isFromLocalProducts,
         ),
-        const DashboardMetric(
+        DashboardMetric(
           id: 'booking',
           title: 'Booking Aktif',
           value: '$bookedCount item',
@@ -64,7 +69,7 @@ class DashboardService {
           isPlaceholder: true,
         ),
       ],
-      stockStatuses: const [
+      stockStatuses: [
         StockStatusItem(
           label: 'Available',
           count: availableCount,
@@ -89,8 +94,10 @@ class DashboardService {
           title: 'Katalog & Stok Produk',
           description:
               'Kelola barang thrift unik (Available, Booked, Sold) beserta detail ukuran dan kondisi.',
-          stageLabel: 'Tahap Berikutnya',
+          stageLabel: 'Aktif (Lokal)',
           icon: Icons.storefront_rounded,
+          targetMenuId: AppMenuId.products,
+          isAvailable: true,
         ),
         PlannedModuleItem(
           title: 'Booking Live & WhatsApp',
@@ -98,6 +105,8 @@ class DashboardService {
               'Catat antrean booking pelanggan saat TikTok Live atau WhatsApp agar stok tidak ganda.',
           stageLabel: 'Tahap Berikutnya',
           icon: Icons.live_tv_rounded,
+          targetMenuId: AppMenuId.bookings,
+          isAvailable: false,
         ),
         PlannedModuleItem(
           title: 'Pesanan & Pelanggan',
@@ -105,6 +114,8 @@ class DashboardService {
               'Kelola data pesanan pelanggan internal oleh Owner dan Admin tanpa login pelanggan.',
           stageLabel: 'Direncanakan',
           icon: Icons.receipt_long_rounded,
+          targetMenuId: AppMenuId.orders,
+          isAvailable: false,
         ),
         PlannedModuleItem(
           title: 'Laporan Penjualan',
@@ -112,6 +123,8 @@ class DashboardService {
               'Rekap transaksi selesai dan ringkasan omzet usaha secara terstruktur.',
           stageLabel: 'Direncanakan',
           icon: Icons.bar_chart_rounded,
+          targetMenuId: AppMenuId.salesReports,
+          isAvailable: false,
         ),
       ],
     );

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import '../models/user_role.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/product_list_screen.dart';
 import '../services/auth_service.dart';
+import '../services/product_service.dart';
 
 /// Pengaturan navigasi dan route terpusat untuk aplikasi Thriftivy.
 class AppRoutes {
@@ -10,36 +12,67 @@ class AppRoutes {
 
   static const String login = '/login';
   static const String dashboard = '/dashboard';
+  static const String products = '/products';
 
   static Route<dynamic> onGenerateRoute(
     RouteSettings settings, {
     required AuthService authService,
+    required ProductService productService,
+    Future<String?> Function()? onPickGalleryImage,
   }) {
     switch (settings.name) {
       case dashboard:
         final args = settings.arguments;
         final user = args is AuthUser ? args : authService.currentUser;
         if (user == null) {
-          // Route guard: arahkan kembali ke Login bila belum terautentikasi.
-          return MaterialPageRoute<void>(
-            settings: const RouteSettings(name: login),
-            builder: (_) => LoginScreen(authService: authService),
-          );
+          return _loginRoute(authService);
         }
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => DashboardScreen(
             currentUser: user,
             authService: authService,
+            productService: productService,
+          ),
+        );
+
+      case products:
+        final args = settings.arguments;
+        final user = args is AuthUser ? args : authService.currentUser;
+        // Route guard: halaman produk hanya boleh dibuka setelah login dan sesuai role.
+        if (user == null) {
+          return _loginRoute(authService);
+        }
+        if (!user.role.canAccess(AppMenuId.products)) {
+          return MaterialPageRoute<void>(
+            settings: const RouteSettings(name: dashboard),
+            builder: (_) => DashboardScreen(
+              currentUser: user,
+              authService: authService,
+              productService: productService,
+            ),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => ProductListScreen(
+            currentUser: user,
+            authService: authService,
+            productService: productService,
+            onPickGalleryImage: onPickGalleryImage,
           ),
         );
 
       case login:
       default:
-        return MaterialPageRoute<void>(
-          settings: const RouteSettings(name: login),
-          builder: (_) => LoginScreen(authService: authService),
-        );
+        return _loginRoute(authService);
     }
+  }
+
+  static MaterialPageRoute<void> _loginRoute(AuthService authService) {
+    return MaterialPageRoute<void>(
+      settings: const RouteSettings(name: login),
+      builder: (_) => LoginScreen(authService: authService),
+    );
   }
 }

@@ -227,6 +227,27 @@ class AppDrawer extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!menu.isImplemented) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
+                    border: Border.all(color: AppColors.warmBorder),
+                  ),
+                  child: Text(
+                    'Segera',
+                    style: AppStyles.labelBadge.copyWith(
+                      fontSize: 9.5,
+                      color: AppColors.brownMuted,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

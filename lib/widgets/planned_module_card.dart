@@ -16,9 +16,17 @@ class PlannedModuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final badgeBgColor = module.isAvailable
+        ? AppColors.statusAvailableBg
+        : AppColors.cream;
+    final badgeTextColor = module.isAvailable
+        ? AppColors.statusAvailable
+        : AppColors.brownMuted;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
+        key: Key('roadmap_card_${module.targetMenuId?.name ?? module.title}'),
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppStyles.cardRadius),
         child: Container(
@@ -31,12 +39,16 @@ class PlannedModuleCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: AppColors.peachLight,
+                  color: module.isAvailable
+                      ? AppColors.statusAvailableBg
+                      : AppColors.peachLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   module.icon,
-                  color: AppColors.coralRed,
+                  color: module.isAvailable
+                      ? AppColors.statusAvailable
+                      : AppColors.coralRed,
                   size: 22,
                 ),
               ),
@@ -60,7 +72,7 @@ class PlannedModuleCard extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.cream,
+                            color: badgeBgColor,
                             borderRadius: BorderRadius.circular(
                               AppStyles.badgeRadius,
                             ),
@@ -69,7 +81,7 @@ class PlannedModuleCard extends StatelessWidget {
                             module.stageLabel,
                             style: AppStyles.labelBadge.copyWith(
                               fontSize: 10,
-                              color: AppColors.brownMuted,
+                              color: badgeTextColor,
                             ),
                           ),
                         ),

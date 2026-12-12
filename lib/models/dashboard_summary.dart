@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'user_role.dart';
 
 /// Model data untuk satu kartu ringkasan pada Dashboard.
 class DashboardMetric {
@@ -40,18 +41,22 @@ class StockStatusItem {
   });
 }
 
-/// Model preview modul yang direncanakan pada tahap berikutnya.
+/// Model preview modul yang tersedia maupun yang direncanakan.
 class PlannedModuleItem {
   final String title;
   final String description;
   final String stageLabel;
   final IconData icon;
+  final AppMenuId? targetMenuId;
+  final bool isAvailable;
 
   const PlannedModuleItem({
     required this.title,
     required this.description,
     required this.stageLabel,
     required this.icon,
+    this.targetMenuId,
+    this.isAvailable = false,
   });
 }
 

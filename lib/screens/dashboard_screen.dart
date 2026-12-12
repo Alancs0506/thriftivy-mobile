@@ -4,6 +4,7 @@ import '../models/user_role.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../services/dashboard_service.dart';
+import '../services/product_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
@@ -16,15 +17,16 @@ import '../widgets/summary_stat_card.dart';
 import '../widgets/thriftivy_logo.dart';
 
 /// Halaman Dashboard internal Thriftivy yang dilindungi oleh sesi role [AuthUser].
-/// Mempertahankan desain ringkasan Tahap 2 dengan tambahan Sidebar berbasis role.
 class DashboardScreen extends StatefulWidget {
   final AuthUser currentUser;
   final AuthService authService;
+  final ProductService productService;
 
   const DashboardScreen({
     super.key,
     required this.currentUser,
     required this.authService,
+    required this.productService,
   });
 
   @override
@@ -34,12 +36,28 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final DashboardService _dashboardService = DashboardService();
-  late final DashboardOverview _overview;
+  late DashboardOverview _overview;
 
   @override
   void initState() {
     super.initState();
     _overview = _dashboardService.getInitialOverview();
+    _syncProductSummary();
+  }
+
+  Future<void> _syncProductSummary() async {
+    try {
+      final products = await widget.productService.getProducts();
+      if (!mounted) return;
+      final counts = widget.productService.calculateCounts(products);
+      setState(() {
+        _overview = _dashboardService.getInitialOverview(
+          productCounts: counts,
+        );
+      });
+    } catch (_) {
+      // Pertahankan ringkasan awal jika sinkronisasi lokal gagal.
+    }
   }
 
   void _showSnackBar(String message) {
@@ -57,9 +75,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
   }
 
-  void _showPlannedModuleMessage(PlannedModuleItem module) {
+  Future<void> _openProductsPage({bool replaceRoute = true}) async {
+    if (!widget.currentUser.role.canAccess(AppMenuId.products)) {
+      _showSnackBar('Akses ditolak untuk menu Produk & Stok.');
+      return;
+    }
+    if (replaceRoute) {
+      await Navigator.of(context).pushReplacementNamed(
+        AppRoutes.products,
+        arguments: widget.currentUser,
+      );
+      return;
+    }
+
+    await Navigator.of(context).pushNamed(
+      AppRoutes.products,
+      arguments: widget.currentUser,
+    );
+    await _syncProductSummary();
+  }
+
+  void _handlePlannedModuleTap(PlannedModuleItem module) {
+    if (module.isAvailable && module.targetMenuId == AppMenuId.products) {
+      _openProductsPage(replaceRoute: false);
+      return;
+    }
+    if (module.targetMenuId != null &&
+        !widget.currentUser.role.canAccess(module.targetMenuId!)) {
+      _showSnackBar(
+        'Akses ditolak: modul ${module.title} hanya tersedia untuk Owner.',
+      );
+      return;
+    }
     _showSnackBar(
-      '${module.title} masih dalam tahap perencanaan (${module.stageLabel}).',
+      'Modul ${module.title} belum tersedia (${module.stageLabel}) dan akan dikembangkan pada tahap berikutnya.',
     );
   }
 
@@ -78,8 +127,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
 
+    if (menu.id == AppMenuId.products) {
+      _openProductsPage(replaceRoute: true);
+      return;
+    }
+
     _showSnackBar(
-      'Menu ${menu.title} (akses ${widget.currentUser.role.displayName}) akan dikembangkan pada tahap selanjutnya.',
+      'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
     );
   }
 
@@ -131,9 +185,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: 16),
                       if (_overview.isUsingPlaceholderData) ...[
                         const PlaceholderNoticeBanner(
-                          title: 'Data Contoh / Placeholder Lokal',
+                          title: 'Penyimpanan Lokal & Data Contoh',
                           message:
-                              'Angka produk, stok, booking, dan penjualan di bawah ini masih berupa data contoh sementara dan belum terhubung ke backend.',
+                              'Data produk menggunakan penyimpanan lokal sementara, sedangkan angka penjualan masih data contoh dan belum terhubung ke REST API atau PostgreSQL.',
                         ),
                         const SizedBox(height: AppConstants.sectionSpacing),
                       ],
@@ -154,7 +208,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       const SizedBox(height: AppConstants.sectionSpacing),
                       const SectionHeader(
                         title: 'Status Stok Thrift',
-                        badgeText: 'Placeholder',
+                        badgeText: 'Data Lokal',
                       ),
                       const SizedBox(height: 12),
                       StockStatusCard(
@@ -163,8 +217,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(height: AppConstants.sectionSpacing),
                       const SectionHeader(
-                        title: 'Rencana Modul Aplikasi',
-                        badgeText: 'Roadmap',
+                        title: 'Modul & Roadmap Aplikasi',
+                        badgeText: 'Status Fitur',
                       ),
                       const SizedBox(height: 12),
                       _buildResponsiveGrid(
@@ -174,7 +228,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             .map(
                               (module) => PlannedModuleCard(
                                 module: module,
-                                onTap: () => _showPlannedModuleMessage(module),
+                                onTap: () => _handlePlannedModuleTap(module),
                               ),
                             )
                             .toList(),

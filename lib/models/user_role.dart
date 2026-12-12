@@ -39,6 +39,11 @@ extension UserRoleX on UserRole {
     }
   }
 
+  /// Pembatasan hak akses harga modal dan keuntungan khusus Owner.
+  bool get canViewPurchasePrice => this == UserRole.owner;
+  bool get canEditPurchasePrice => this == UserRole.owner;
+  bool get canViewProfit => this == UserRole.owner;
+
   /// Pembatasan hak akses menu berdasarkan role (bukan sekadar UI).
   bool canAccess(AppMenuId menuId) {
     switch (menuId) {
@@ -94,6 +99,7 @@ class AppMenuItem {
   final String subtitle;
   final IconData icon;
   final bool ownerOnly;
+  final bool isImplemented;
 
   const AppMenuItem({
     required this.id,
@@ -101,6 +107,7 @@ class AppMenuItem {
     required this.subtitle,
     required this.icon,
     this.ownerOnly = false,
+    this.isImplemented = false,
   });
 }
 
@@ -114,12 +121,14 @@ class AppMenuConfig {
       title: 'Dashboard',
       subtitle: 'Ringkasan operasional toko',
       icon: Icons.dashboard_rounded,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.products,
       title: 'Produk & Stok',
       subtitle: 'Barang thrift unik (Available/Booked/Sold)',
       icon: Icons.checkroom_rounded,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.bookings,
@@ -173,6 +182,7 @@ class AppMenuConfig {
               title: 'Dashboard Operasional',
               subtitle: 'Ringkasan harian operasional',
               icon: Icons.dashboard_rounded,
+              isImplemented: true,
             );
           }
           if (menu.id == AppMenuId.customers && role == UserRole.admin) {

@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -500,23 +499,8 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        final tempDir = Directory.systemTemp.createTempSync('thriftivy_img_');
-        addTearDown(() {
-          if (tempDir.existsSync()) {
-            tempDir.deleteSync(recursive: true);
-          }
-        });
-        // Byte PNG 1x1 transparan minimal agar Image.file valid saat uji
-        const tinyPng = <int>[
-          137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0,
-          1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 11, 73, 68,
-          65, 84, 120, 156, 99, 96, 0, 2, 0, 0, 5, 0, 1, 13, 10, 45, 180, 0, 0,
-          0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
-        ];
-        final firstPhoto = File('${tempDir.path}/foto1.png')
-          ..writeAsBytesSync(tinyPng);
-        final secondPhoto = File('${tempDir.path}/foto2.png')
-          ..writeAsBytesSync(tinyPng);
+        const firstPhotoPath = 'local/gallery/foto1.png';
+        const secondPhotoPath = 'local/gallery/foto2.png';
 
         var pickStep = 0;
         Future<String?> fakePicker() async {
@@ -525,9 +509,9 @@ void main() {
             throw PlatformException(code: 'photo_access_denied');
           }
           if (pickStep == 2) {
-            return firstPhoto.path;
+            return firstPhotoPath;
           }
-          return secondPhoto.path;
+          return secondPhotoPath;
         }
 
         final authService = MockAuthService(simulatedDelay: Duration.zero);
@@ -646,7 +630,7 @@ void main() {
         final replacedProduct = productsAfterReplace.firstWhere(
           (p) => p.productCode == 'TF-OWN-888',
         );
-        expect(replacedProduct.imagePath, secondPhoto.path);
+        expect(replacedProduct.imagePath, secondPhotoPath);
 
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
@@ -660,6 +644,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('pick_image_button')), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
         await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
         await tester.pumpAndSettle();

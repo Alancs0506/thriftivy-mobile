@@ -61,8 +61,13 @@ class ProductImageView extends StatelessWidget {
       );
     }
 
+    final file = File(path);
+    if (!file.existsSync()) {
+      return _buildPlaceholder(isError: true);
+    }
+
     return Image.file(
-      File(path),
+      file,
       fit: BoxFit.cover,
       errorBuilder: (_, _, _) => _buildPlaceholder(isError: true),
     );

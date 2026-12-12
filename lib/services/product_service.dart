@@ -67,9 +67,15 @@ class LocalProductService implements ProductService {
   @override
   bool get isLocalStorage => true;
 
+  Future<void> _applyDelay() async {
+    if (simulatedDelay > Duration.zero) {
+      await Future<void>.delayed(simulatedDelay);
+    }
+  }
+
   @override
   Future<List<Product>> getProducts() async {
-    await Future<void>.delayed(simulatedDelay);
+    await _applyDelay();
     final result = List<Product>.from(_products)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return result;
@@ -77,7 +83,7 @@ class LocalProductService implements ProductService {
 
   @override
   Future<Product> addProduct(Product product, {UserRole? actorRole}) async {
-    await Future<void>.delayed(simulatedDelay);
+    await _applyDelay();
     final normalizedCode = product.productCode.trim();
     if (isProductCodeTaken(normalizedCode)) {
       throw ProductException(
@@ -104,7 +110,7 @@ class LocalProductService implements ProductService {
 
   @override
   Future<Product> updateProduct(Product product, {UserRole? actorRole}) async {
-    await Future<void>.delayed(simulatedDelay);
+    await _applyDelay();
     final index = _products.indexWhere((item) => item.id == product.id);
     if (index == -1) {
       throw const ProductException('Produk tidak ditemukan pada penyimpanan lokal.');
@@ -134,7 +140,7 @@ class LocalProductService implements ProductService {
 
   @override
   Future<void> deleteProduct(String productId) async {
-    await Future<void>.delayed(simulatedDelay);
+    await _applyDelay();
     final initialLength = _products.length;
     _products.removeWhere((item) => item.id == productId);
     if (_products.length == initialLength) {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 
 /// Kumpulan gaya reusable untuk teks, card, tombol, dan input Thriftivy.
@@ -78,9 +79,7 @@ class AppStyles {
   }
 
   // Dekorasi card highlight dengan warna peach/cream
-  static BoxDecoration highlightCardDecoration({
-    double radius = cardRadius,
-  }) {
+  static BoxDecoration highlightCardDecoration({double radius = cardRadius}) {
     return BoxDecoration(
       gradient: const LinearGradient(
         colors: [AppColors.cream, AppColors.peachLight],
@@ -110,10 +109,7 @@ class AppStyles {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(buttonRadius),
       ),
-      textStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
   }
 
@@ -128,10 +124,7 @@ class AppStyles {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(buttonRadius),
       ),
-      textStyle: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
   }
 
@@ -141,12 +134,14 @@ class AppStyles {
     String? hint,
     Widget? prefixIcon,
     Widget? suffixIcon,
+    String? errorText,
   }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
+      errorText: errorText,
       filled: true,
       fillColor: AppColors.pureWhite,
       labelStyle: bodyMedium.copyWith(color: AppColors.brownMuted),

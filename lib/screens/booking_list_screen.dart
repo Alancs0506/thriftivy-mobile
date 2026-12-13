@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/booking.dart';
 import '../models/product.dart';
 import '../models/user_role.dart';
@@ -12,6 +13,8 @@ import '../utils/app_constants.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/booking_card.dart';
 import '../widgets/placeholder_notice_banner.dart';
+import 'booking_detail_screen.dart';
+import 'booking_form_screen.dart';
 
 /// Halaman daftar Booking barang thrift (akses Owner & Admin).
 /// Menampilkan data dari [BookingService] yang dipadukan dengan [ProductService].
@@ -62,9 +65,11 @@ class _BookingListScreenState extends State<BookingListScreen> {
   bool get _hasActiveFilter =>
       _searchQuery.trim().isNotEmpty || _selectedStatus != null;
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({bool showLoading = true}) async {
     setState(() {
-      _isLoading = true;
+      if (showLoading) {
+        _isLoading = true;
+      }
       _errorMessage = null;
     });
 
@@ -80,9 +85,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
 
       setState(() {
         _allBookings = bookings;
-        _productsById = {
-          for (final product in products) product.id: product,
-        };
+        _productsById = {for (final product in products) product.id: product};
         _applyFilters();
         _isLoading = false;
       });
@@ -123,6 +126,44 @@ class _BookingListScreenState extends State<BookingListScreen> {
       _selectedStatus = null;
       _applyFilters();
     });
+  }
+
+  Future<void> _openAddBookingForm() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final created = await Navigator.of(context).push<Booking>(
+      MaterialPageRoute<Booking>(
+        builder: (_) => BookingFormScreen(
+          currentUser: widget.currentUser,
+          bookingService: widget.bookingService,
+          productService: widget.productService,
+        ),
+      ),
+    );
+
+    if (created != null && mounted) {
+      await _loadData(showLoading: false);
+      if (!mounted) return;
+      _showSnackBar('Booking ${created.bookingCode} berhasil ditambahkan.');
+    }
+  }
+
+  Future<void> _openBookingDetail(Booking booking) async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => BookingDetailScreen(
+          currentUser: widget.currentUser,
+          booking: booking,
+          product: _productsById[booking.productId],
+          bookingService: widget.bookingService,
+          productService: widget.productService,
+        ),
+      ),
+    );
+
+    if (changed == true && mounted) {
+      await _loadData(showLoading: false);
+    }
   }
 
   int _countByStatus(BookingStatus? status) {
@@ -168,10 +209,9 @@ class _BookingListScreenState extends State<BookingListScreen> {
     }
 
     if (menu.id == AppMenuId.products) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.products,
-        arguments: widget.currentUser,
-      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.products, arguments: widget.currentUser);
       return;
     }
 
@@ -184,10 +224,8 @@ class _BookingListScreenState extends State<BookingListScreen> {
     Navigator.of(context).pop();
     await widget.authService.logout();
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.login,
-      (route) => false,
-    );
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
   @override
@@ -200,6 +238,14 @@ class _BookingListScreenState extends State<BookingListScreen> {
         onSelectMenu: _handleDrawerMenu,
         onLogout: _handleLogout,
         isSimulationMode: widget.authService.isSimulationMode,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('add_booking_fab'),
+        onPressed: _openAddBookingForm,
+        backgroundColor: AppColors.coralRed,
+        foregroundColor: AppColors.pureWhite,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Tambah Booking'),
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -254,10 +300,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
             key: const Key('bookings_menu_button'),
             tooltip: 'Buka menu navigasi',
             onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            icon: const Icon(
-              Icons.menu_rounded,
-              color: AppColors.darkBrown,
-            ),
+            icon: const Icon(Icons.menu_rounded, color: AppColors.darkBrown),
           ),
         ),
         const SizedBox(width: 12),
@@ -265,24 +308,12 @@ class _BookingListScreenState extends State<BookingListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Daftar Booking',
-                style: AppStyles.headlineLarge,
-              ),
+              const Text('Daftar Booking', style: AppStyles.headlineLarge),
               Text(
                 '${_allBookings.length} data booking tersimpan lokal',
                 style: AppStyles.bodySmall,
               ),
             ],
-          ),
-        ),
-        IconButton(
-          key: const Key('bookings_refresh_button'),
-          tooltip: 'Muat ulang data booking',
-          onPressed: _isLoading ? null : _loadData,
-          icon: const Icon(
-            Icons.refresh_rounded,
-            color: AppColors.brownMuted,
           ),
         ),
         IconButton(
@@ -356,7 +387,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
 
     return RefreshIndicator(
       color: AppColors.coralRed,
-      onRefresh: _loadData,
+      onRefresh: () => _loadData(showLoading: false),
       child: CustomScrollView(
         key: const ValueKey('bookings_content'),
         physics: const AlwaysScrollableScrollPhysics(),
@@ -375,8 +406,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
                   if (widget.bookingService.isLocalStorage) ...[
                     const PlaceholderNoticeBanner(
                       title: 'Data Simulasi Lokal',
-                      message:
-                          'Daftar booking ini masih menggunakan data simulasi lokal sementara dan belum terhubung ke REST API maupun PostgreSQL.',
+                      message: 'Daftar booking ini masih menggunakan data simulasi lokal sementara dan belum terhubung ke REST API maupun PostgreSQL.',
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -424,7 +454,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
                 horizontalPadding,
                 8,
                 horizontalPadding,
-                32,
+                96,
               ),
               sliver: SliverToBoxAdapter(child: _buildEmptyState()),
             )
@@ -434,7 +464,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
                 horizontalPadding,
                 4,
                 horizontalPadding,
-                32,
+                96,
               ),
               sliver: SliverList.builder(
                 itemCount: _filteredBookings.length,
@@ -446,6 +476,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
                     child: BookingCard(
                       booking: booking,
                       product: product,
+                      onTap: () => _openBookingDetail(booking),
                     ),
                   );
                 },
@@ -535,9 +566,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
                 '$labelText ($count)',
                 style: AppStyles.labelBadge.copyWith(
                   fontSize: 12,
-                  color: isSelected
-                      ? AppColors.pureWhite
-                      : AppColors.darkBrown,
+                  color: isSelected ? AppColors.pureWhite : AppColors.darkBrown,
                 ),
               ),
               onSelected: (_) {

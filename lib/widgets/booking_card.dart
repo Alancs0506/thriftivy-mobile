@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/booking.dart';
 import '../models/product.dart';
 import '../theme/app_colors.dart';
@@ -11,11 +12,13 @@ import 'product_image_view.dart';
 class BookingCard extends StatelessWidget {
   final Booking booking;
   final Product? product;
+  final VoidCallback? onTap;
 
   const BookingCard({
     super.key,
     required this.booking,
     this.product,
+    this.onTap,
   });
 
   String _formatDate(DateTime date) {
@@ -35,163 +38,182 @@ class BookingCard extends StatelessWidget {
     final categoryLabel = product?.category ?? 'Thrift';
     final isProductMissing = product == null;
 
-    return Container(
-      key: Key('booking_card_${booking.id}'),
-      padding: const EdgeInsets.all(14),
-      decoration: AppStyles.cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  booking.bookingCode,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppStyles.labelBadge.copyWith(
-                    fontSize: 12,
-                    color: AppColors.coralRedDark,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              BookingStatusBadge(status: booking.status),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: Key('booking_card_${booking.id}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppStyles.cardRadius),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: AppStyles.cardDecoration(),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ProductImageView(
-                imagePath: product?.imagePath,
-                categoryLabel: categoryLabel,
-                width: 78,
-                height: 88,
-                borderRadius: 14,
-                placeholderIconSize: 28,
-                showPlaceholderLabel: true,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      productName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppStyles.titleMedium.copyWith(
-                        color: isProductMissing
-                            ? AppColors.coralRedDark
-                            : AppColors.darkBrown,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      productCode,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      booking.bookingCode,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.w600,
+                      style: AppStyles.labelBadge.copyWith(
+                        fontSize: 12,
+                        color: AppColors.coralRedDark,
                       ),
                     ),
-                    if (isProductMissing) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Data produk tidak tersedia di daftar lokal.',
-                        style: AppStyles.bodySmall.copyWith(
-                          color: AppColors.coralRedDark,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                  ),
+                  const SizedBox(width: 8),
+                  BookingStatusBadge(status: booking.status),
+                  if (onTap != null) ...[
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.brownMuted,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ProductImageView(
+                    imagePath: product?.imagePath,
+                    categoryLabel: categoryLabel,
+                    width: 78,
+                    height: 88,
+                    borderRadius: 14,
+                    placeholderIconSize: 28,
+                    showPlaceholderLabel: true,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSourceChip(booking.source),
-                        _buildMetaChip(
-                          Icons.calendar_today_outlined,
-                          _formatDate(booking.bookingDate),
+                        Text(
+                          productName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppStyles.titleMedium.copyWith(
+                            color: isProductMissing
+                                ? AppColors.coralRedDark
+                                : AppColors.darkBrown,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          productCode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppStyles.bodySmall.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (isProductMissing) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Data produk tidak tersedia di daftar lokal.',
+                            style: AppStyles.bodySmall.copyWith(
+                              color: AppColors.coralRedDark,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _buildSourceChip(booking.source),
+                            _buildMetaChip(
+                              Icons.calendar_today_outlined,
+                              _formatDate(booking.bookingDate),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 14,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 16,
+                        color: AppColors.brownMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          booking.customerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppStyles.bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.chat_outlined,
+                        size: 15,
+                        color: AppColors.coralRedDark,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          booking.customerPhone,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppStyles.bodySmall.copyWith(
+                            color: AppColors.darkBrown,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              if (booking.notes != null &&
+                  booking.notes!.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Catatan: ${booking.notes!}',
+                    style: AppStyles.bodySmall,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.person_outline_rounded,
-                    size: 16,
-                    color: AppColors.brownMuted,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      booking.customerName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppStyles.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.chat_outlined,
-                    size: 15,
-                    color: AppColors.coralRedDark,
-                  ),
-                  const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(
-                      booking.customerPhone,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppStyles.bodySmall.copyWith(
-                        color: AppColors.darkBrown,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          if (booking.notes != null && booking.notes!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.cream,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'Catatan: ${booking.notes!}',
-                style: AppStyles.bodySmall,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

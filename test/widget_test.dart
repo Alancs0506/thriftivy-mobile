@@ -6,6 +6,7 @@ import 'package:thriftivy_mobile/models/product.dart';
 import 'package:thriftivy_mobile/models/user_role.dart';
 import 'package:thriftivy_mobile/routes/app_routes.dart';
 import 'package:thriftivy_mobile/services/auth_service.dart';
+import 'package:thriftivy_mobile/services/booking_service.dart';
 import 'package:thriftivy_mobile/services/product_service.dart';
 
 Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
@@ -323,6 +324,10 @@ void main() {
     ) async {
       final authService = MockAuthService(simulatedDelay: Duration.zero);
       final productService = LocalProductService(simulatedDelay: Duration.zero);
+      final bookingService = LocalBookingService(
+        productService: productService,
+        simulatedDelay: Duration.zero,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -331,6 +336,7 @@ void main() {
             settings,
             authService: authService,
             productService: productService,
+            bookingService: bookingService,
           ),
         ),
       );
@@ -660,7 +666,7 @@ void main() {
     );
 
     testWidgets(
-      'Kartu roadmap Produk membuka Inventory, sedangkan Booking & Pesanan menampilkan status placeholder',
+      'Kartu roadmap Produk & Booking membuka halaman masing-masing, sedangkan Pesanan tetap placeholder',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(412, 915);
         tester.view.devicePixelRatio = 1.0;
@@ -669,26 +675,35 @@ void main() {
 
         final authService = MockAuthService(simulatedDelay: Duration.zero);
         final productService = LocalProductService(simulatedDelay: Duration.zero);
+        final bookingService = LocalBookingService(
+          productService: productService,
+          simulatedDelay: Duration.zero,
+        );
 
         await tester.pumpWidget(
-          ThriftivyApp(authService: authService, productService: productService),
+          ThriftivyApp(
+            authService: authService,
+            productService: productService,
+            bookingService: bookingService,
+          ),
         );
 
         await _loginAs(tester, chipKey: 'chip_fill_owner');
 
-        // Tap kartu roadmap Booking Live & WhatsApp -> tetap di Dashboard dan tampil status jelas
+        // Tap kartu roadmap Booking Live & WhatsApp -> langsung membuka Daftar Booking
         await _scrollAndTap(
           tester,
           find.byKey(const Key('roadmap_card_bookings')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
-        expect(
-          find.textContaining('Booking Live & WhatsApp belum tersedia'),
-          findsOneWidget,
-        );
+        expect(find.text('Daftar Booking'), findsOneWidget);
 
-        // Tap menu Booking di Sidebar -> tetap di Dashboard dan tampil status belum dikembangkan
+        // Kembali ke Dashboard dari Daftar Booking
+        await tester.tap(find.byKey(const Key('bookings_back_dashboard_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
+
+        // Tap menu Booking di Sidebar -> membuka Daftar Booking
         await _scrollAndTap(
           tester,
           find.byKey(const Key('dashboard_menu_button')),
@@ -699,11 +714,11 @@ void main() {
           find.byKey(const Key('drawer_menu_bookings')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
-        expect(
-          find.textContaining('Menu Booking belum dikembangkan'),
-          findsOneWidget,
-        );
+        expect(find.text('Daftar Booking'), findsOneWidget);
+
+        // Kembali ke Dashboard via tombol Dashboard
+        await tester.tap(find.byKey(const Key('bookings_back_dashboard_button')));
+        await tester.pumpAndSettle();
 
         // Tap menu Pesanan di Sidebar -> tetap di Dashboard dan tampil status belum dikembangkan
         await _scrollAndTap(

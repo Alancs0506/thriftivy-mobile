@@ -29,26 +29,26 @@ extension BookingStatusX on BookingStatus {
   Color get textColor {
     switch (this) {
       case BookingStatus.active:
-        return AppColors.statusBooked;
-      case BookingStatus.expired:
-        return AppColors.brownMuted;
-      case BookingStatus.cancelled:
-        return AppColors.coralRedDark;
-      case BookingStatus.converted:
         return AppColors.statusAvailable;
+      case BookingStatus.expired:
+        return const Color(0xFF5F5A58);
+      case BookingStatus.cancelled:
+        return const Color(0xFFC62828);
+      case BookingStatus.converted:
+        return AppColors.coralRedDark;
     }
   }
 
   Color get backgroundColor {
     switch (this) {
       case BookingStatus.active:
-        return AppColors.statusBookedBg;
-      case BookingStatus.expired:
-        return AppColors.statusSoldBg;
-      case BookingStatus.cancelled:
-        return AppColors.peachLight;
-      case BookingStatus.converted:
         return AppColors.statusAvailableBg;
+      case BookingStatus.expired:
+        return const Color(0xFFECEAE8);
+      case BookingStatus.cancelled:
+        return const Color(0xFFFDECEA);
+      case BookingStatus.converted:
+        return AppColors.peachLight;
     }
   }
 

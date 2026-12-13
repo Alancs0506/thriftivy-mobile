@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../models/user_role.dart';
+import '../screens/booking_list_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/product_list_screen.dart';
 import '../services/auth_service.dart';
+import '../services/booking_service.dart';
 import '../services/product_service.dart';
 
 /// Pengaturan navigasi dan route terpusat untuk aplikasi Thriftivy.
@@ -13,11 +15,13 @@ class AppRoutes {
   static const String login = '/login';
   static const String dashboard = '/dashboard';
   static const String products = '/products';
+  static const String bookings = '/bookings';
 
   static Route<dynamic> onGenerateRoute(
     RouteSettings settings, {
     required AuthService authService,
     required ProductService productService,
+    required BookingService bookingService,
     Future<String?> Function()? onPickGalleryImage,
   }) {
     switch (settings.name) {
@@ -60,6 +64,33 @@ class AppRoutes {
             authService: authService,
             productService: productService,
             onPickGalleryImage: onPickGalleryImage,
+          ),
+        );
+
+      case bookings:
+        final args = settings.arguments;
+        final user = args is AuthUser ? args : authService.currentUser;
+        // Route guard: halaman booking hanya boleh dibuka setelah login dan sesuai role.
+        if (user == null) {
+          return _loginRoute(authService);
+        }
+        if (!user.role.canAccess(AppMenuId.bookings)) {
+          return MaterialPageRoute<void>(
+            settings: const RouteSettings(name: dashboard),
+            builder: (_) => DashboardScreen(
+              currentUser: user,
+              authService: authService,
+              productService: productService,
+            ),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => BookingListScreen(
+            currentUser: user,
+            authService: authService,
+            bookingService: bookingService,
+            productService: productService,
           ),
         );
 

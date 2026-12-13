@@ -59,6 +59,7 @@ class ThriftivyApp extends StatelessWidget {
         settings,
         authService: _authService,
         productService: _productService,
+        bookingService: _bookingService,
         onPickGalleryImage: onPickGalleryImage,
       ),
     );

@@ -103,10 +103,10 @@ class DashboardService {
           title: 'Booking Live & WhatsApp',
           description:
               'Catat antrean booking pelanggan saat TikTok Live atau WhatsApp agar stok tidak ganda.',
-          stageLabel: 'Tahap Berikutnya',
+          stageLabel: 'Aktif (Lokal)',
           icon: Icons.live_tv_rounded,
           targetMenuId: AppMenuId.bookings,
-          isAvailable: false,
+          isAvailable: true,
         ),
         PlannedModuleItem(
           title: 'Pesanan & Pelanggan',

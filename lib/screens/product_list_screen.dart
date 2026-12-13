@@ -192,6 +192,14 @@ class _ProductListScreenState extends State<ProductListScreen> {
       return;
     }
 
+    if (menu.id == AppMenuId.bookings) {
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.bookings,
+        arguments: widget.currentUser,
+      );
+      return;
+    }
+
     _showSnackBar(
       'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
     );

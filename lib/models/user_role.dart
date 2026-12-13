@@ -135,6 +135,7 @@ class AppMenuConfig {
       title: 'Booking',
       subtitle: 'Pencatatan TikTok Live & WhatsApp',
       icon: Icons.bookmark_added_rounded,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.orders,

@@ -95,9 +95,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _syncProductSummary();
   }
 
+  Future<void> _openBookingsPage({bool replaceRoute = true}) async {
+    if (!widget.currentUser.role.canAccess(AppMenuId.bookings)) {
+      _showSnackBar('Akses ditolak untuk menu Booking.');
+      return;
+    }
+    if (replaceRoute) {
+      await Navigator.of(context).pushReplacementNamed(
+        AppRoutes.bookings,
+        arguments: widget.currentUser,
+      );
+      return;
+    }
+
+    await Navigator.of(context).pushNamed(
+      AppRoutes.bookings,
+      arguments: widget.currentUser,
+    );
+    await _syncProductSummary();
+  }
+
   void _handlePlannedModuleTap(PlannedModuleItem module) {
     if (module.isAvailable && module.targetMenuId == AppMenuId.products) {
       _openProductsPage(replaceRoute: false);
+      return;
+    }
+    if (module.isAvailable && module.targetMenuId == AppMenuId.bookings) {
+      _openBookingsPage(replaceRoute: false);
       return;
     }
     if (module.targetMenuId != null &&
@@ -129,6 +153,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (menu.id == AppMenuId.products) {
       _openProductsPage(replaceRoute: true);
+      return;
+    }
+
+    if (menu.id == AppMenuId.bookings) {
+      _openBookingsPage(replaceRoute: true);
       return;
     }
 

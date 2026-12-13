@@ -5,7 +5,7 @@ class AppConstants {
   static const String appName = 'Thriftivy';
   static const String appTagline = 'Manajemen Operasional Thrift Store';
   static const String partnerName = 'Mitra Usaha Thriftivy';
-  static const String logoAssetPath = 'assets/images/thriftivy_logo.png';
+  static const String logoAssetPath = 'assets/images/thriftivy_logo.jpg';
 
   // Jarak padding responsif
   static const double pagePaddingMobile = 16.0;

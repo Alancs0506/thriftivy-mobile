@@ -167,6 +167,14 @@ void main() {
       expect(find.text('Thriftivy'), findsOneWidget);
       expect(find.text('Mitra Usaha Thriftivy'), findsOneWidget);
 
+      final logoImage = tester.widget<Image>(find.byType(Image).first);
+      expect(logoImage.fit, BoxFit.contain);
+      expect(
+        (logoImage.image as AssetImage).assetName,
+        'assets/images/thriftivy_logo.jpg',
+      );
+      expect(find.text('Logo'), findsNothing);
+
       await _scrollAndTap(
         tester,
         find.byKey(const Key('login_submit_button')),

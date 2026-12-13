@@ -118,6 +118,10 @@ abstract class BookingService {
 
   Future<Booking> cancelBooking(String bookingId);
 
+  /// Menandai Booking sebagai Converted tanpa mengubah status produk.
+  /// Status produk baru menjadi Sold setelah pembayaran dikonfirmasi.
+  Future<Booking> markBookingAsConverted(String bookingId);
+
   Future<bool> hasActiveBookingForProduct(String productId);
 
   Future<List<Booking>> getBookingsByStatus(BookingStatus status);
@@ -359,6 +363,43 @@ class LocalBookingService implements BookingService {
       bookingId: bookingId,
       newStatus: BookingStatus.cancelled,
     );
+  }
+
+  @override
+  Future<Booking> markBookingAsConverted(String bookingId) async {
+    await _applyDelay();
+
+    final existing = _storage.findById(bookingId);
+    if (existing == null) {
+      throw const BookingException('Data booking tidak ditemukan.');
+    }
+
+    if (existing.status == BookingStatus.converted) {
+      throw const BookingException('Booking sudah berstatus Converted.');
+    }
+
+    if (!existing.status.canTransitionTo(BookingStatus.converted)) {
+      throw BookingException(
+        'Perubahan status dari ${existing.status.label} ke Converted tidak diizinkan.',
+      );
+    }
+
+    final product = await _findProductById(existing.productId);
+    if (product == null) {
+      throw const BookingException('Produk terkait booking tidak ditemukan.');
+    }
+
+    // Status produk sengaja tidak diubah agar produk tidak otomatis Sold
+    // sebelum pembayaran dikonfirmasi.
+    final updatedBooking = existing.copyWith(status: BookingStatus.converted);
+
+    try {
+      _storage.replace(updatedBooking);
+    } catch (e) {
+      throw BookingException('Gagal menandai booking sebagai converted: $e');
+    }
+
+    return updatedBooking;
   }
 
   ProductStatus _resolveTargetProductStatus(BookingStatus bookingStatus) {

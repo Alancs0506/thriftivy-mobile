@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 
@@ -23,12 +24,7 @@ class SectionHeader extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AppStyles.titleLarge,
-          ),
-        ),
+        Expanded(child: Text(title, style: AppStyles.titleLarge)),
         if (badgeText != null) ...[
           const SizedBox(width: 8),
           Container(

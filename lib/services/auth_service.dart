@@ -17,10 +17,7 @@ abstract class AuthService {
   bool get isSimulationMode;
   AuthUser? get currentUser;
 
-  Future<AuthUser> login({
-    required String email,
-    required String password,
-  });
+  Future<AuthUser> login({required String email, required String password});
 
   Future<void> logout();
 }
@@ -30,9 +27,7 @@ abstract class AuthService {
 /// - Bukan sistem keamanan produksi.
 /// - Tidak menyimpan password asli maupun credential rahasia di source code.
 class MockAuthService implements AuthService {
-  MockAuthService({
-    this.simulatedDelay = const Duration(milliseconds: 500),
-  });
+  MockAuthService({this.simulatedDelay = const Duration(milliseconds: 500)});
 
   final Duration simulatedDelay;
   AuthUser? _currentUser;

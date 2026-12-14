@@ -113,7 +113,9 @@ class LocalProductService implements ProductService {
     await _applyDelay();
     final index = _products.indexWhere((item) => item.id == product.id);
     if (index == -1) {
-      throw const ProductException('Produk tidak ditemukan pada penyimpanan lokal.');
+      throw const ProductException(
+        'Produk tidak ditemukan pada penyimpanan lokal.',
+      );
     }
 
     final normalizedCode = product.productCode.trim();
@@ -144,7 +146,9 @@ class LocalProductService implements ProductService {
     final initialLength = _products.length;
     _products.removeWhere((item) => item.id == productId);
     if (_products.length == initialLength) {
-      throw const ProductException('Produk gagal dihapus karena tidak ditemukan.');
+      throw const ProductException(
+        'Produk gagal dihapus karena tidak ditemukan.',
+      );
     }
   }
 
@@ -158,13 +162,16 @@ class LocalProductService implements ProductService {
   }) {
     final normalizedQuery = query.trim().toLowerCase();
     return products.where((product) {
-      final matchesQuery = normalizedQuery.isEmpty ||
+      final matchesQuery =
+          normalizedQuery.isEmpty ||
           product.productName.toLowerCase().contains(normalizedQuery) ||
           product.productCode.toLowerCase().contains(normalizedQuery);
-      final matchesCategory = category == null ||
+      final matchesCategory =
+          category == null ||
           category.isEmpty ||
           product.category.toLowerCase() == category.toLowerCase();
-      final matchesBrand = brand == null ||
+      final matchesBrand =
+          brand == null ||
           brand.isEmpty ||
           product.brand.toLowerCase() == brand.toLowerCase();
       final matchesStatus = status == null || product.status == status;
@@ -219,8 +226,7 @@ class LocalProductService implements ProductService {
       size: 'L',
       color: 'Merah Marun / Hitam',
       condition: '9/10 - Mulus',
-      description:
-          'Kemeja flanel bahan katun lembut, warna masih pekat, kancing lengkap tanpa sobek.',
+      description: 'Kemeja flanel bahan katun lembut, warna masih pekat, kancing lengkap tanpa sobek.',
       purchasePrice: 55000,
       sellingPrice: 115000,
       status: ProductStatus.available,
@@ -235,8 +241,7 @@ class LocalProductService implements ProductService {
       size: '32',
       color: 'Khaki',
       condition: '9/10 - Bagus',
-      description:
-          'Celana kerja Dickies 874 potongan straight, resleting lancar, cocok untuk casual.',
+      description: 'Celana kerja Dickies 874 potongan straight, resleting lancar, cocok untuk casual.',
       purchasePrice: 95000,
       sellingPrice: 185000,
       status: ProductStatus.booked,
@@ -251,8 +256,7 @@ class LocalProductService implements ProductService {
       size: 'M',
       color: 'Navy',
       condition: '8.5/10 - Terawat',
-      description:
-          'Polo shirt klasik dengan bordir laurel wreath rapi di dada kiri, kerah masih kaku.',
+      description: 'Polo shirt klasik dengan bordir laurel wreath rapi di dada kiri, kerah masih kaku.',
       purchasePrice: 80000,
       sellingPrice: 165000,
       status: ProductStatus.available,
@@ -267,8 +271,7 @@ class LocalProductService implements ProductService {
       size: '34',
       color: 'Cokelat Tua',
       condition: '8/10 - Vintage Fading',
-      description:
-          'Celana carpenter kanvas tebal khas Carhartt dengan fading natural yang rapi.',
+      description: 'Celana carpenter kanvas tebal khas Carhartt dengan fading natural yang rapi.',
       purchasePrice: 130000,
       sellingPrice: 245000,
       status: ProductStatus.sold,
@@ -299,8 +302,7 @@ class LocalProductService implements ProductService {
       size: '30',
       color: 'Hitam',
       condition: '9.5/10 - Like New',
-      description:
-          'Celana bahan lipit rapi gaya smart casual, jahitan utuh dan tidak berbulu.',
+      description: 'Celana bahan lipit rapi gaya smart casual, jahitan utuh dan tidak berbulu.',
       purchasePrice: 75000,
       sellingPrice: 150000,
       status: ProductStatus.available,

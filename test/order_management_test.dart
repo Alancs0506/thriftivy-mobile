@@ -362,7 +362,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Filter status Order
-      await _scrollAndTap(tester, find.byKey(const Key('order_filter_pending')));
+      await _scrollAndTap(
+        tester,
+        find.byKey(const Key('order_filter_pending')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
       expect(find.text('ORD-20261212-001'), findsOneWidget);
@@ -502,46 +505,47 @@ void main() {
   });
 
   group('Halaman Detail Order', () {
-    testWidgets('Detail order menampilkan data yang benar dan tombol kembali menjaga filter', (
-      WidgetTester tester,
-    ) async {
-      setPhoneSize(tester);
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      await pumpApp(tester, authService: authService);
-      await _loginAs(tester, chipKey: 'chip_fill_owner');
-      await _openOrdersFromDrawer(tester);
+    testWidgets(
+      'Detail order menampilkan data yang benar dan tombol kembali menjaga filter',
+      (WidgetTester tester) async {
+        setPhoneSize(tester);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        await pumpApp(tester, authService: authService);
+        await _loginAs(tester, chipKey: 'chip_fill_owner');
+        await _openOrdersFromDrawer(tester);
 
-      // Filter aktif sebelum membuka detail
-      await tester.enterText(
-        find.byKey(const Key('order_search_field')),
-        'Siti',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
+        // Filter aktif sebelum membuka detail
+        await tester.enterText(
+          find.byKey(const Key('order_search_field')),
+          'Siti',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
 
-      await _openCardByCode(tester, 'ORD-20261212-001');
+        await _openCardByCode(tester, 'ORD-20261212-001');
 
-      expect(find.text('Detail Order'), findsOneWidget);
-      expect(find.text('Informasi Order'), findsOneWidget);
-      expect(find.text('Informasi Customer'), findsOneWidget);
-      expect(find.text('Informasi Produk'), findsOneWidget);
-      expect(find.text('Informasi Pembayaran'), findsOneWidget);
-      expect(find.text('Siti Aisyah'), findsWidgets);
-      expect(find.text('081234567801'), findsWidgets);
-      expect(find.text('Kemeja Flanel Uniqlo'), findsWidgets);
-      expect(find.text('TF-BJ-101'), findsWidgets);
-      expect(find.text('Rp 120.000'), findsWidgets);
-      expect(find.text('Belum ditentukan'), findsOneWidget);
+        expect(find.text('Detail Order'), findsOneWidget);
+        expect(find.text('Informasi Order'), findsOneWidget);
+        expect(find.text('Informasi Customer'), findsOneWidget);
+        expect(find.text('Informasi Produk'), findsOneWidget);
+        expect(find.text('Informasi Pembayaran'), findsOneWidget);
+        expect(find.text('Siti Aisyah'), findsWidgets);
+        expect(find.text('081234567801'), findsWidgets);
+        expect(find.text('Kemeja Flanel Uniqlo'), findsWidgets);
+        expect(find.text('TF-BJ-101'), findsWidgets);
+        expect(find.text('Rp 120.000'), findsWidgets);
+        expect(find.text('Belum ditentukan'), findsOneWidget);
 
-      // Tombol kembali mengembalikan daftar dengan filter tetap terjaga
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('order_detail_back_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
-      expect(find.text('ORD-20261212-001'), findsOneWidget);
-    });
+        // Tombol kembali mengembalikan daftar dengan filter tetap terjaga
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('order_detail_back_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
+        expect(find.text('ORD-20261212-001'), findsOneWidget);
+      },
+    );
 
     testWidgets('Detail order aman ketika produk sudah tidak tersedia', (
       WidgetTester tester,
@@ -580,7 +584,10 @@ void main() {
       await _openCardByCode(tester, 'ORD-20261213-001');
 
       expect(find.text('Produk tidak ditemukan'), findsWidgets);
-      expect(find.text('Data produk tidak tersedia di daftar lokal.'), findsOneWidget);
+      expect(
+        find.text('Data produk tidak tersedia di daftar lokal.'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -611,7 +618,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Notifikasi keberhasilan menampilkan kode Order baru
-      expect(find.textContaining('berhasil dibuat dari booking'), findsOneWidget);
+      expect(
+        find.textContaining('berhasil dibuat dari booking'),
+        findsOneWidget,
+      );
 
       final orders = await orderService.getOrders();
       final created = orders.firstWhere(
@@ -653,29 +663,30 @@ void main() {
       expect(find.text(created.orderCode), findsWidgets);
     });
 
-    testWidgets('Booking yang sudah dikonversi tidak dapat dibuatkan Order lagi', (
-      WidgetTester tester,
-    ) async {
-      setPhoneSize(tester);
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      await pumpApp(tester, authService: authService);
-      await _loginAs(tester, chipKey: 'chip_fill_owner');
-      await _openBookingsFromDrawer(tester);
-      await _openCardByCode(tester, 'BK-20261212-002');
+    testWidgets(
+      'Booking yang sudah dikonversi tidak dapat dibuatkan Order lagi',
+      (WidgetTester tester) async {
+        setPhoneSize(tester);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        await pumpApp(tester, authService: authService);
+        await _loginAs(tester, chipKey: 'chip_fill_owner');
+        await _openBookingsFromDrawer(tester);
+        await _openCardByCode(tester, 'BK-20261212-002');
 
-      expect(
-        find.byKey(const Key('booking_detail_create_order_button')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('booking_detail_convert_blocked')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('sudah dikonversi'), findsWidgets);
+        expect(
+          find.byKey(const Key('booking_detail_create_order_button')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('booking_detail_convert_blocked')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('sudah dikonversi'), findsWidgets);
 
-      final ordersBefore = await orderService.getOrders();
-      expect(ordersBefore.length, 3);
-    });
+        final ordersBefore = await orderService.getOrders();
+        expect(ordersBefore.length, 3);
+      },
+    );
 
     testWidgets('Booking Cancelled dan Expired tidak dapat dikonversi', (
       WidgetTester tester,
@@ -736,82 +747,89 @@ void main() {
   });
 
   group('Konfirmasi Pembayaran', () {
-    testWidgets('Metode wajib dipilih, pembayaran berhasil, dan produk menjadi Sold', (
-      WidgetTester tester,
-    ) async {
-      setPhoneSize(tester);
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      await pumpApp(tester, authService: authService);
-      await _loginAs(tester, chipKey: 'chip_fill_owner');
-      await _openOrdersFromDrawer(tester);
-      await _openCardByCode(tester, 'ORD-20261212-001');
+    testWidgets(
+      'Metode wajib dipilih, pembayaran berhasil, dan produk menjadi Sold',
+      (WidgetTester tester) async {
+        setPhoneSize(tester);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        await pumpApp(tester, authService: authService);
+        await _loginAs(tester, chipKey: 'chip_fill_owner');
+        await _openOrdersFromDrawer(tester);
+        await _openCardByCode(tester, 'ORD-20261212-001');
 
-      // Produk belum Sold selama Order masih Unpaid
-      var products = await productService.getProducts();
-      expect(
-        products.firstWhere((p) => p.id == 'prod-booked-1').status,
-        ProductStatus.booked,
-      );
+        // Produk belum Sold selama Order masih Unpaid
+        var products = await productService.getProducts();
+        expect(
+          products.firstWhere((p) => p.id == 'prod-booked-1').status,
+          ProductStatus.booked,
+        );
 
-      expect(
-        find.byKey(const Key('order_detail_confirm_payment_button')),
-        findsOneWidget,
-      );
+        expect(
+          find.byKey(const Key('order_detail_confirm_payment_button')),
+          findsOneWidget,
+        );
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('order_detail_confirm_payment_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('payment_method_dialog')), findsOneWidget);
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('order_detail_confirm_payment_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('payment_method_dialog')), findsOneWidget);
 
-      // Metode pembayaran wajib dipilih
-      await _scrollAndTap(tester, find.byKey(const Key('payment_method_next')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('payment_method_error')), findsOneWidget);
-      expect(find.text('Metode pembayaran wajib dipilih.'), findsOneWidget);
+        // Metode pembayaran wajib dipilih
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('payment_method_next')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('payment_method_error')), findsOneWidget);
+        expect(find.text('Metode pembayaran wajib dipilih.'), findsOneWidget);
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('payment_method_bankTransfer')),
-      );
-      await tester.pumpAndSettle();
-      await _scrollAndTap(tester, find.byKey(const Key('payment_method_next')));
-      await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('payment_method_bankTransfer')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('payment_method_next')),
+        );
+        await tester.pumpAndSettle();
 
-      // Dialog konfirmasi
-      expect(find.byKey(const Key('confirm_payment_dialog')), findsOneWidget);
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('confirm_payment_accept')),
-      );
-      await tester.pumpAndSettle();
+        // Dialog konfirmasi
+        expect(find.byKey(const Key('confirm_payment_dialog')), findsOneWidget);
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('confirm_payment_accept')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('berhasil dikonfirmasi'), findsOneWidget);
+        expect(find.textContaining('berhasil dikonfirmasi'), findsOneWidget);
 
-      final order = await orderService.getOrderById('order-1');
-      expect(order!.paymentStatus, PaymentStatus.paid);
-      expect(order.status, OrderStatus.completed);
-      expect(order.paymentMethod, PaymentMethod.bankTransfer);
+        final order = await orderService.getOrderById('order-1');
+        expect(order!.paymentStatus, PaymentStatus.paid);
+        expect(order.status, OrderStatus.completed);
+        expect(order.paymentMethod, PaymentMethod.bankTransfer);
 
-      // Produk berubah menjadi Sold setelah pembayaran berhasil
-      products = await productService.getProducts();
-      expect(
-        products.firstWhere((p) => p.id == 'prod-booked-1').status,
-        ProductStatus.sold,
-      );
+        // Produk berubah menjadi Sold setelah pembayaran berhasil
+        products = await productService.getProducts();
+        expect(
+          products.firstWhere((p) => p.id == 'prod-booked-1').status,
+          ProductStatus.sold,
+        );
 
-      // Pembayaran tidak dapat dikonfirmasi dua kali
-      expect(
-        find.byKey(const Key('order_detail_confirm_payment_button')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const Key('order_detail_payment_blocked')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('sudah dikonfirmasi'), findsWidgets);
-    });
+        // Pembayaran tidak dapat dikonfirmasi dua kali
+        expect(
+          find.byKey(const Key('order_detail_confirm_payment_button')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('order_detail_payment_blocked')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('sudah dikonfirmasi'), findsWidgets);
+      },
+    );
 
     testWidgets('Dialog konfirmasi dapat dibatalkan tanpa mengubah status', (
       WidgetTester tester,
@@ -828,10 +846,7 @@ void main() {
         find.byKey(const Key('order_detail_confirm_payment_button')),
       );
       await tester.pumpAndSettle();
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('payment_method_cash')),
-      );
+      await _scrollAndTap(tester, find.byKey(const Key('payment_method_cash')));
       await tester.pumpAndSettle();
       await _scrollAndTap(tester, find.byKey(const Key('payment_method_next')));
       await tester.pumpAndSettle();
@@ -876,64 +891,68 @@ void main() {
       );
     });
 
-    testWidgets('Kegagalan pembaruan produk ditangani tanpa membuat Order Paid', (
-      WidgetTester tester,
-    ) async {
-      setPhoneSize(tester);
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      final failingProductService = _FailingUpdateProductService(
-        initialProducts: _seedProducts(),
-      );
-      final failingOrderService = LocalOrderService(
-        bookingService: bookingService,
-        productService: failingProductService,
-        storage: LocalOrderStorage(initialOrders: _seedOrders()),
-        simulatedDelay: Duration.zero,
-      );
+    testWidgets(
+      'Kegagalan pembaruan produk ditangani tanpa membuat Order Paid',
+      (WidgetTester tester) async {
+        setPhoneSize(tester);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        final failingProductService = _FailingUpdateProductService(
+          initialProducts: _seedProducts(),
+        );
+        final failingOrderService = LocalOrderService(
+          bookingService: bookingService,
+          productService: failingProductService,
+          storage: LocalOrderStorage(initialOrders: _seedOrders()),
+          simulatedDelay: Duration.zero,
+        );
 
-      await pumpApp(
-        tester,
-        authService: authService,
-        products: failingProductService,
-        orders: failingOrderService,
-      );
-      await _loginAs(tester, chipKey: 'chip_fill_owner');
-      await _openOrdersFromDrawer(tester);
-      await _openCardByCode(tester, 'ORD-20261212-001');
+        await pumpApp(
+          tester,
+          authService: authService,
+          products: failingProductService,
+          orders: failingOrderService,
+        );
+        await _loginAs(tester, chipKey: 'chip_fill_owner');
+        await _openOrdersFromDrawer(tester);
+        await _openCardByCode(tester, 'ORD-20261212-001');
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('order_detail_confirm_payment_button')),
-      );
-      await tester.pumpAndSettle();
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('payment_method_cash')),
-      );
-      await tester.pumpAndSettle();
-      await _scrollAndTap(tester, find.byKey(const Key('payment_method_next')));
-      await tester.pumpAndSettle();
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('confirm_payment_accept')),
-      );
-      await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('order_detail_confirm_payment_button')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('payment_method_cash')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('payment_method_next')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('confirm_payment_accept')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('status produk tidak dapat diperbarui'),
-        findsOneWidget,
-      );
+        expect(
+          find.textContaining('status produk tidak dapat diperbarui'),
+          findsOneWidget,
+        );
 
-      final order = await failingOrderService.getOrderById('order-1');
-      expect(order!.paymentStatus, PaymentStatus.unpaid);
-      expect(order.status, OrderStatus.pending);
+        final order = await failingOrderService.getOrderById('order-1');
+        expect(order!.paymentStatus, PaymentStatus.unpaid);
+        expect(order.status, OrderStatus.pending);
 
-      // Tombol konfirmasi tetap tersedia karena pembayaran belum berhasil
-      expect(
-        find.byKey(const Key('order_detail_confirm_payment_button')),
-        findsOneWidget,
-      );
-    });
+        // Tombol konfirmasi tetap tersedia karena pembayaran belum berhasil
+        expect(
+          find.byKey(const Key('order_detail_confirm_payment_button')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   group('Hak akses Owner dan Admin', () {
@@ -1025,35 +1044,48 @@ void main() {
       expect(find.text('Menampilkan 3 dari 3 order'), findsOneWidget);
     });
 
-    testWidgets('Menu Pesanan pada Sidebar Booking dan Produk membuka Order Management', (
-      WidgetTester tester,
-    ) async {
-      setPhoneSize(tester);
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      await pumpApp(tester, authService: authService);
-      await _loginAs(tester, chipKey: 'chip_fill_owner');
-      await _openBookingsFromDrawer(tester);
+    testWidgets(
+      'Menu Pesanan pada Sidebar Booking dan Produk membuka Order Management',
+      (WidgetTester tester) async {
+        setPhoneSize(tester);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        await pumpApp(tester, authService: authService);
+        await _loginAs(tester, chipKey: 'chip_fill_owner');
+        await _openBookingsFromDrawer(tester);
 
-      await _scrollAndTap(tester, find.byKey(const Key('bookings_menu_button')));
-      await tester.pumpAndSettle();
-      await _scrollAndTap(tester, find.byKey(const Key('drawer_menu_orders')));
-      await tester.pumpAndSettle();
-      expect(find.text('Pesanan'), findsOneWidget);
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('bookings_menu_button')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('drawer_menu_orders')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pesanan'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('orders_back_dashboard_button')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('orders_back_dashboard_button')));
+        await tester.pumpAndSettle();
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('roadmap_card_products')),
-      );
-      await tester.pumpAndSettle();
-      await _scrollAndTap(tester, find.byKey(const Key('products_menu_button')));
-      await tester.pumpAndSettle();
-      await _scrollAndTap(tester, find.byKey(const Key('drawer_menu_orders')));
-      await tester.pumpAndSettle();
-      expect(find.text('Pesanan'), findsOneWidget);
-    });
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('roadmap_card_products')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('products_menu_button')),
+        );
+        await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('drawer_menu_orders')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Pesanan'), findsOneWidget);
+      },
+    );
   });
 }
 

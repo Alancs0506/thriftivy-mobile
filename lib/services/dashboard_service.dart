@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/dashboard_summary.dart';
 import '../models/user_role.dart';
 import '../services/product_service.dart';
@@ -20,8 +21,7 @@ class DashboardService {
 
     return DashboardOverview(
       greetingTitle: 'Halo, Tim Thriftivy!',
-      greetingSubtitle:
-          'Pantau ringkasan produk thrift unik, stok, booking live/chat, dan penjualan dalam satu tempat.',
+      greetingSubtitle: 'Pantau ringkasan produk thrift unik, stok, booking live/chat, dan penjualan dalam satu tempat.',
       isUsingPlaceholderData: true,
       metrics: [
         DashboardMetric(
@@ -92,8 +92,7 @@ class DashboardService {
       plannedModules: const [
         PlannedModuleItem(
           title: 'Katalog & Stok Produk',
-          description:
-              'Kelola barang thrift unik (Available, Booked, Sold) beserta detail ukuran dan kondisi.',
+          description: 'Kelola barang thrift unik (Available, Booked, Sold) beserta detail ukuran dan kondisi.',
           stageLabel: 'Aktif (Lokal)',
           icon: Icons.storefront_rounded,
           targetMenuId: AppMenuId.products,
@@ -101,8 +100,7 @@ class DashboardService {
         ),
         PlannedModuleItem(
           title: 'Booking Live & WhatsApp',
-          description:
-              'Catat antrean booking pelanggan saat TikTok Live atau WhatsApp agar stok tidak ganda.',
+          description: 'Catat antrean booking pelanggan saat TikTok Live atau WhatsApp agar stok tidak ganda.',
           stageLabel: 'Aktif (Lokal)',
           icon: Icons.live_tv_rounded,
           targetMenuId: AppMenuId.bookings,
@@ -110,8 +108,7 @@ class DashboardService {
         ),
         PlannedModuleItem(
           title: 'Pesanan & Pelanggan',
-          description:
-              'Kelola data pesanan pelanggan internal oleh Owner dan Admin tanpa login pelanggan.',
+          description: 'Kelola data pesanan pelanggan internal oleh Owner dan Admin tanpa login pelanggan.',
           stageLabel: 'Aktif (Lokal)',
           icon: Icons.receipt_long_rounded,
           targetMenuId: AppMenuId.orders,
@@ -119,12 +116,11 @@ class DashboardService {
         ),
         PlannedModuleItem(
           title: 'Laporan Penjualan',
-          description:
-              'Rekap transaksi selesai dan ringkasan omzet usaha secara terstruktur.',
-          stageLabel: 'Direncanakan',
+          description: 'Rekap transaksi selesai dan ringkasan omzet usaha secara terstruktur.',
+          stageLabel: 'Aktif',
           icon: Icons.bar_chart_rounded,
           targetMenuId: AppMenuId.salesReports,
-          isAvailable: false,
+          isAvailable: true,
         ),
       ],
     );

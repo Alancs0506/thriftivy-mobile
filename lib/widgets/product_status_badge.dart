@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/product.dart';
 import '../theme/app_styles.dart';
 
@@ -6,10 +7,7 @@ import '../theme/app_styles.dart';
 class ProductStatusBadge extends StatelessWidget {
   final ProductStatus status;
 
-  const ProductStatusBadge({
-    super.key,
-    required this.status,
-  });
+  const ProductStatusBadge({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
@@ -33,9 +31,7 @@ class ProductStatusBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             status.label,
-            style: AppStyles.labelBadge.copyWith(
-              color: status.textColor,
-            ),
+            style: AppStyles.labelBadge.copyWith(color: status.textColor),
           ),
         ],
       ),

@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
 /// Status alur hidup Order (terpisah dari status pembayaran).
-enum OrderStatus {
-  pending,
-  completed,
-  cancelled,
-}
+enum OrderStatus { pending, completed, cancelled }
 
 /// Ekstensi label, warna, parsing, dan aturan transisi untuk [OrderStatus].
 extension OrderStatusX on OrderStatus {
@@ -70,10 +67,7 @@ extension OrderStatusX on OrderStatus {
 }
 
 /// Status pembayaran Order (terpisah dari status Order).
-enum PaymentStatus {
-  unpaid,
-  paid,
-}
+enum PaymentStatus { unpaid, paid }
 
 /// Ekstensi label, warna, parsing, dan aturan transisi untuk [PaymentStatus].
 extension PaymentStatusX on PaymentStatus {
@@ -128,11 +122,7 @@ extension PaymentStatusX on PaymentStatus {
 }
 
 /// Metode pembayaran yang dicatat pada Order.
-enum PaymentMethod {
-  cash,
-  bankTransfer,
-  eWallet,
-}
+enum PaymentMethod { cash, bankTransfer, eWallet }
 
 /// Ekstensi label dan parsing untuk [PaymentMethod].
 extension PaymentMethodX on PaymentMethod {
@@ -241,7 +231,9 @@ class Order {
       throw const FormatException('Nomor WhatsApp pelanggan wajib diisi.');
     }
     if (totalAmount <= 0) {
-      throw const FormatException('Total harga order harus lebih besar dari nol.');
+      throw const FormatException(
+        'Total harga order harus lebih besar dari nol.',
+      );
     }
   }
 

@@ -56,7 +56,9 @@ class LocalBookingStorage implements BookingStorage {
   void replace(Booking booking) {
     final index = _items.indexWhere((item) => item.id == booking.id);
     if (index == -1) {
-      throw const BookingException('Data booking tidak ditemukan di penyimpanan.');
+      throw const BookingException(
+        'Data booking tidak ditemukan di penyimpanan.',
+      );
     }
     _items[index] = booking;
   }
@@ -64,7 +66,9 @@ class LocalBookingStorage implements BookingStorage {
   @override
   bool existsCode(String bookingCode) {
     final target = bookingCode.trim().toUpperCase();
-    return _items.any((item) => item.bookingCode.trim().toUpperCase() == target);
+    return _items.any(
+      (item) => item.bookingCode.trim().toUpperCase() == target,
+    );
   }
 
   // Data contoh placeholder yang selaras dengan produk seed pada LocalProductService.
@@ -258,9 +262,7 @@ class LocalBookingService implements BookingService {
 
     final alreadyActive = await hasActiveBookingForProduct(trimmedProductId);
     if (alreadyActive) {
-      throw const BookingException(
-        'Produk ini sudah memiliki booking aktif.',
-      );
+      throw const BookingException('Produk ini sudah memiliki booking aktif.');
     }
 
     final effectiveDate = bookingDate ?? DateTime.now();
@@ -400,6 +402,26 @@ class LocalBookingService implements BookingService {
     }
 
     return updatedBooking;
+  }
+
+  /// Jalur khusus pembatalan Order: membatalkan booking yang sudah converted
+  /// karena Order unpaid dibatalkan. Tidak dipakai oleh aksi booking langsung.
+  Future<Booking> adminCancelConvertedBooking(String bookingId) async {
+    await _applyDelay();
+
+    final existing = _storage.findById(bookingId);
+    if (existing == null) {
+      throw const BookingException(
+        'Data booking tidak ditemukan di penyimpanan.',
+      );
+    }
+    if (existing.status == BookingStatus.cancelled) {
+      return existing;
+    }
+
+    final updated = existing.copyWith(status: BookingStatus.cancelled);
+    _storage.replace(updated);
+    return updated;
   }
 
   ProductStatus _resolveTargetProductStatus(BookingStatus bookingStatus) {

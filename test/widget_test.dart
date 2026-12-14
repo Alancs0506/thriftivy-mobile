@@ -15,10 +15,7 @@ Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
 }
 
-Future<void> _loginAs(
-  WidgetTester tester, {
-  required String chipKey,
-}) async {
+Future<void> _loginAs(WidgetTester tester, {required String chipKey}) async {
   await _scrollAndTap(tester, find.byKey(Key(chipKey)));
   await tester.enterText(
     find.byKey(const Key('login_password_field')),
@@ -46,9 +43,14 @@ void main() {
 
       expect(UserRole.admin.canAccess(AppMenuId.salesReports), isFalse);
       expect(UserRole.admin.canAccess(AppMenuId.adminManagement), isFalse);
-      expect(UserRole.admin.canAccess(AppMenuId.storeSettings), isFalse);
 
-      expect(AppMenuConfig.menusForRole(UserRole.admin).length, 5);
+      // Profil Toko dapat DILIHAT Admin (read-only); hanya Owner yang mengubah.
+      expect(UserRole.admin.canAccess(AppMenuId.storeSettings), isTrue);
+      expect(UserRole.admin.canManageStoreProfile, isFalse);
+      expect(UserRole.owner.canManageStoreProfile, isTrue);
+
+      // Admin: dashboard, produk, booking, pesanan, pelanggan, profil toko.
+      expect(AppMenuConfig.menusForRole(UserRole.admin).length, 6);
     });
   });
 
@@ -110,7 +112,9 @@ void main() {
 
       // Tolak kode produk duplikat (case-insensitive)
       expect(
-        () => service.addProduct(added.copyWith(id: '', productCode: 'tf-bj-999')),
+        () => service.addProduct(
+          added.copyWith(id: '', productCode: 'tf-bj-999'),
+        ),
         throwsA(isA<ProductException>()),
       );
 
@@ -175,10 +179,7 @@ void main() {
       );
       expect(find.text('Logo'), findsNothing);
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('login_submit_button')),
-      );
+      await _scrollAndTap(tester, find.byKey(const Key('login_submit_button')));
       await tester.pump();
 
       expect(find.text('Email tidak boleh kosong.'), findsOneWidget);
@@ -192,10 +193,7 @@ void main() {
         find.byKey(const Key('login_password_field')),
         '123456',
       );
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('login_submit_button')),
-      );
+      await _scrollAndTap(tester, find.byKey(const Key('login_submit_button')));
       await tester.pump();
 
       expect(find.text('Format email tidak valid.'), findsOneWidget);
@@ -204,10 +202,7 @@ void main() {
         find.byKey(const Key('login_email_field')),
         'pelanggan@example.com',
       );
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('login_submit_button')),
-      );
+      await _scrollAndTap(tester, find.byKey(const Key('login_submit_button')));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('login_error_banner')), findsOneWidget);
@@ -293,37 +288,43 @@ void main() {
       expect(find.text('Profil Toko & Pengaturan'), findsOneWidget);
     });
 
-    testWidgets('Login sebagai Admin membatasi menu Owner dan mendukung Logout', (
-      WidgetTester tester,
-    ) async {
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      final productService = LocalProductService(simulatedDelay: Duration.zero);
-      await tester.pumpWidget(
-        ThriftivyApp(authService: authService, productService: productService),
-      );
+    testWidgets(
+      'Login sebagai Admin membatasi menu Owner dan mendukung Logout',
+      (WidgetTester tester) async {
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        final productService = LocalProductService(
+          simulatedDelay: Duration.zero,
+        );
+        await tester.pumpWidget(
+          ThriftivyApp(
+            authService: authService,
+            productService: productService,
+          ),
+        );
 
-      await _loginAs(tester, chipKey: 'chip_fill_admin');
-      expect(find.text('Halo, Admin Thriftivy!'), findsOneWidget);
+        await _loginAs(tester, chipKey: 'chip_fill_admin');
+        expect(find.text('Halo, Admin Thriftivy!'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('dashboard_menu_button')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('dashboard_menu_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Admin Thriftivy'), findsOneWidget);
-      expect(find.text('Admin'), findsOneWidget);
-      expect(find.text('Dashboard Operasional'), findsOneWidget);
-      expect(find.text('Produk & Stok'), findsOneWidget);
-      expect(find.text('Laporan Penjualan & Keuntungan'), findsNothing);
-      expect(find.text('Manajemen Akun Admin'), findsNothing);
-      expect(find.text('Profil Toko & Pengaturan'), findsNothing);
+        expect(find.text('Admin Thriftivy'), findsOneWidget);
+        expect(find.text('Admin'), findsOneWidget);
+        expect(find.text('Dashboard Operasional'), findsOneWidget);
+        expect(find.text('Produk & Stok'), findsOneWidget);
+        expect(find.text('Laporan Penjualan & Keuntungan'), findsNothing);
+        expect(find.text('Manajemen Akun Admin'), findsNothing);
+        expect(find.text('Profil Toko & Pengaturan'), findsNothing);
 
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('drawer_logout_button')),
-      );
-      await tester.pumpAndSettle();
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('drawer_logout_button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Masuk ke Akun Internal'), findsOneWidget);
-    });
+        expect(find.text('Masuk ke Akun Internal'), findsOneWidget);
+      },
+    );
   });
 
   group('Pengelolaan Produk Lengkap (CRUD Lokal)', () {
@@ -354,156 +355,165 @@ void main() {
       expect(find.text('Produk & Stok'), findsNothing);
     });
 
-    testWidgets('Admin: pencarian, filter, CRUD tanpa harga modal, dan hapus dengan konfirmasi', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Admin: pencarian, filter, CRUD tanpa harga modal, dan hapus dengan konfirmasi',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final authService = MockAuthService(simulatedDelay: Duration.zero);
-      final productService = LocalProductService(simulatedDelay: Duration.zero);
+        final authService = MockAuthService(simulatedDelay: Duration.zero);
+        final productService = LocalProductService(
+          simulatedDelay: Duration.zero,
+        );
 
-      await tester.pumpWidget(
-        ThriftivyApp(
-          authService: authService,
-          productService: productService,
-          onPickGalleryImage: () async => null,
-        ),
-      );
+        await tester.pumpWidget(
+          ThriftivyApp(
+            authService: authService,
+            productService: productService,
+            onPickGalleryImage: () async => null,
+          ),
+        );
 
-      // Login sebagai Admin untuk membuktikan Admin tidak melihat harga modal
-      await _loginAs(tester, chipKey: 'chip_fill_admin');
+        // Login sebagai Admin untuk membuktikan Admin tidak melihat harga modal
+        await _loginAs(tester, chipKey: 'chip_fill_admin');
 
-      // Buka menu Produk & Stok lewat Sidebar
-      await tester.tap(find.byKey(const Key('dashboard_menu_button')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('drawer_menu_products')));
-      await tester.pumpAndSettle();
+        // Buka menu Produk & Stok lewat Sidebar
+        await tester.tap(find.byKey(const Key('dashboard_menu_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('drawer_menu_products')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Produk & Stok'), findsOneWidget);
-      expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
-      expect(find.textContaining('Modal:'), findsNothing);
+        expect(find.text('Produk & Stok'), findsOneWidget);
+        expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
+        expect(find.textContaining('Modal:'), findsNothing);
 
-      // Uji pencarian berdasarkan kode produk
-      await tester.enterText(
-        find.byKey(const Key('product_search_field')),
-        'TF-CL-002',
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Menampilkan 1 dari 6 produk'), findsOneWidget);
-      expect(find.text('Work Pants 874 Dickies'), findsOneWidget);
+        // Uji pencarian berdasarkan kode produk
+        await tester.enterText(
+          find.byKey(const Key('product_search_field')),
+          'TF-CL-002',
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Menampilkan 1 dari 6 produk'), findsOneWidget);
+        expect(find.text('Work Pants 874 Dickies'), findsOneWidget);
 
-      // Uji reset filter
-      await _scrollAndTap(
-        tester,
-        find.byKey(const Key('reset_filter_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
+        // Uji reset filter
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('reset_filter_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
 
-      // Buka Form Tambah Produk sebagai Admin
-      await tester.tap(find.byKey(const Key('add_product_fab')));
-      await tester.pumpAndSettle();
+        // Buka Form Tambah Produk sebagai Admin
+        await tester.tap(find.byKey(const Key('add_product_fab')));
+        await tester.pumpAndSettle();
 
-      // Harga modal tidak boleh tampil untuk Admin
-      expect(find.byKey(const Key('form_purchase_price')), findsNothing);
-      expect(find.text('Harga Modal (Rp) *'), findsNothing);
+        // Harga modal tidak boleh tampil untuk Admin
+        expect(find.byKey(const Key('form_purchase_price')), findsNothing);
+        expect(find.text('Harga Modal (Rp) *'), findsNothing);
 
-      // Simulasi user membatalkan pemilihan foto dari galeri
-      await _scrollAndTap(tester, find.byKey(const Key('pick_image_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('Pemilihan foto dibatalkan.'), findsOneWidget);
-      expect(find.byKey(const Key('pick_image_button')), findsOneWidget);
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+        // Simulasi user membatalkan pemilihan foto dari galeri
+        await _scrollAndTap(tester, find.byKey(const Key('pick_image_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Pemilihan foto dibatalkan.'), findsOneWidget);
+        expect(find.byKey(const Key('pick_image_button')), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
-      // Validasi harga jual 0 untuk Admin
-      await tester.enterText(
-        find.byKey(const Key('form_product_code')),
-        'TF-BJ-777',
-      );
-      await tester.enterText(
-        find.byKey(const Key('form_product_name')),
-        'Kaos Polos Uniqlo',
-      );
-      await tester.enterText(find.byKey(const Key('form_product_size')), 'L');
-      await tester.enterText(
-        find.byKey(const Key('form_product_color')),
-        'Putih',
-      );
-      await tester.enterText(
-        find.byKey(const Key('form_product_condition')),
-        '9/10',
-      );
-      await tester.enterText(
-        find.byKey(const Key('form_selling_price')),
-        '0',
-      );
-      await tester.enterText(
-        find.byKey(const Key('form_product_description')),
-        'Bahan katun adem.',
-      );
-      await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
-      await tester.pump();
+        // Validasi harga jual 0 untuk Admin
+        await tester.enterText(
+          find.byKey(const Key('form_product_code')),
+          'TF-BJ-777',
+        );
+        await tester.enterText(
+          find.byKey(const Key('form_product_name')),
+          'Kaos Polos Uniqlo',
+        );
+        await tester.enterText(find.byKey(const Key('form_product_size')), 'L');
+        await tester.enterText(
+          find.byKey(const Key('form_product_color')),
+          'Putih',
+        );
+        await tester.enterText(
+          find.byKey(const Key('form_product_condition')),
+          '9/10',
+        );
+        await tester.enterText(
+          find.byKey(const Key('form_selling_price')),
+          '0',
+        );
+        await tester.enterText(
+          find.byKey(const Key('form_product_description')),
+          'Bahan katun adem.',
+        );
+        await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
+        await tester.pump();
 
-      expect(
-        find.text('Harga jual harus lebih besar dari nol.'),
-        findsOneWidget,
-      );
+        expect(
+          find.text('Harga jual harus lebih besar dari nol.'),
+          findsOneWidget,
+        );
 
-      // Perbaiki harga jual dan simpan (tanpa foto)
-      await tester.enterText(
-        find.byKey(const Key('form_selling_price')),
-        '85000',
-      );
-      await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
-      await tester.pumpAndSettle();
+        // Perbaiki harga jual dan simpan (tanpa foto)
+        await tester.enterText(
+          find.byKey(const Key('form_selling_price')),
+          '85000',
+        );
+        await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Menampilkan 7 dari 7 produk'), findsOneWidget);
-      expect(find.text('Kaos Polos Uniqlo'), findsOneWidget);
+        expect(find.text('Menampilkan 7 dari 7 produk'), findsOneWidget);
+        expect(find.text('Kaos Polos Uniqlo'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
-      // Buka Detail Produk sebagai Admin: harga modal & keuntungan tidak tampil
-      await _scrollAndTap(tester, find.text('Kaos Polos Uniqlo'));
-      await tester.pumpAndSettle();
-      expect(find.text('Detail Produk'), findsOneWidget);
-      expect(find.text('Harga Modal'), findsNothing);
-      expect(find.text('Estimasi Keuntungan'), findsNothing);
+        // Buka Detail Produk sebagai Admin: harga modal & keuntungan tidak tampil
+        await _scrollAndTap(tester, find.text('Kaos Polos Uniqlo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Detail Produk'), findsOneWidget);
+        expect(find.text('Harga Modal'), findsNothing);
+        expect(find.text('Estimasi Keuntungan'), findsNothing);
 
-      // Edit Produk (pastikan form menampilkan data sebelumnya & tanpa harga modal)
-      await _scrollAndTap(tester, find.byKey(const Key('detail_edit_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('Edit Produk'), findsOneWidget);
-      expect(find.text('Kaos Polos Uniqlo'), findsOneWidget);
-      expect(find.byKey(const Key('form_purchase_price')), findsNothing);
+        // Edit Produk (pastikan form menampilkan data sebelumnya & tanpa harga modal)
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('detail_edit_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Produk'), findsOneWidget);
+        expect(find.text('Kaos Polos Uniqlo'), findsOneWidget);
+        expect(find.byKey(const Key('form_purchase_price')), findsNothing);
 
-      await tester.enterText(
-        find.byKey(const Key('form_product_name')),
-        'Kaos Polos Uniqlo Oversize',
-      );
-      await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('form_product_name')),
+          'Kaos Polos Uniqlo Oversize',
+        );
+        await _scrollAndTap(tester, find.byKey(const Key('form_save_button')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Kaos Polos Uniqlo Oversize'), findsOneWidget);
+        expect(find.text('Kaos Polos Uniqlo Oversize'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
 
-      // Hapus Produk dengan dialog konfirmasi
-      await _scrollAndTap(tester, find.byKey(const Key('detail_delete_button')));
-      await tester.pumpAndSettle();
-      expect(find.text('Hapus Produk?'), findsOneWidget);
+        // Hapus Produk dengan dialog konfirmasi
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('detail_delete_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Hapus Produk?'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('confirm_delete_accept')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm_delete_accept')));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
-      expect(find.text('Kaos Polos Uniqlo Oversize'), findsNothing);
-    });
+        expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
+        expect(find.text('Kaos Polos Uniqlo Oversize'), findsNothing);
+      },
+    );
 
     testWidgets(
       'Owner: kelola harga modal, lihat keuntungan, serta tambah/ganti/hapus foto galeri',
@@ -560,10 +570,7 @@ void main() {
         // Simulasi error membaca galeri
         await _scrollAndTap(tester, find.byKey(const Key('pick_image_button')));
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Gagal mengakses galeri'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Gagal mengakses galeri'), findsOneWidget);
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
@@ -582,7 +589,10 @@ void main() {
           find.byKey(const Key('form_product_name')),
           'Jaket Workwear Carhartt',
         );
-        await tester.enterText(find.byKey(const Key('form_product_size')), 'XL');
+        await tester.enterText(
+          find.byKey(const Key('form_product_size')),
+          'XL',
+        );
         await tester.enterText(
           find.byKey(const Key('form_product_color')),
           'Cokelat',
@@ -628,7 +638,10 @@ void main() {
         expect(find.text('Rp 100.000'), findsOneWidget);
 
         // Edit produk: tampil foto lama -> ganti foto -> simpan
-        await _scrollAndTap(tester, find.byKey(const Key('detail_edit_button')));
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('detail_edit_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('change_image_button')), findsOneWidget);
 
@@ -650,7 +663,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Edit lagi: hapus foto produk -> simpan -> imagePath menjadi null
-        await _scrollAndTap(tester, find.byKey(const Key('detail_edit_button')));
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('detail_edit_button')),
+        );
         await tester.pumpAndSettle();
         await _scrollAndTap(
           tester,
@@ -682,7 +698,9 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         final authService = MockAuthService(simulatedDelay: Duration.zero);
-        final productService = LocalProductService(simulatedDelay: Duration.zero);
+        final productService = LocalProductService(
+          simulatedDelay: Duration.zero,
+        );
         final bookingService = LocalBookingService(
           productService: productService,
           simulatedDelay: Duration.zero,
@@ -707,7 +725,9 @@ void main() {
         expect(find.text('Daftar Booking'), findsOneWidget);
 
         // Kembali ke Dashboard dari Daftar Booking
-        await tester.tap(find.byKey(const Key('bookings_back_dashboard_button')));
+        await tester.tap(
+          find.byKey(const Key('bookings_back_dashboard_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
 
@@ -725,7 +745,9 @@ void main() {
         expect(find.text('Daftar Booking'), findsOneWidget);
 
         // Kembali ke Dashboard via tombol Dashboard
-        await tester.tap(find.byKey(const Key('bookings_back_dashboard_button')));
+        await tester.tap(
+          find.byKey(const Key('bookings_back_dashboard_button')),
+        );
         await tester.pumpAndSettle();
 
         // Tap menu Pesanan di Sidebar -> membuka halaman Order Management

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/dashboard_summary.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
@@ -7,10 +8,7 @@ import '../theme/app_styles.dart';
 class SummaryStatCard extends StatelessWidget {
   final DashboardMetric metric;
 
-  const SummaryStatCard({
-    super.key,
-    required this.metric,
-  });
+  const SummaryStatCard({super.key, required this.metric});
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +29,7 @@ class SummaryStatCard extends StatelessWidget {
                   color: metric.iconBgColor,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
-                  metric.icon,
-                  color: metric.accentColor,
-                  size: 22,
-                ),
+                child: Icon(metric.icon, color: metric.accentColor, size: 22),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -74,10 +68,7 @@ class SummaryStatCard extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  metric.value,
-                  style: AppStyles.metricValue,
-                ),
+                child: Text(metric.value, style: AppStyles.metricValue),
               ),
               const SizedBox(height: 4),
               Text(

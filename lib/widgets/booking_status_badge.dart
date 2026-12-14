@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/booking.dart';
 import '../theme/app_styles.dart';
 
@@ -7,10 +8,7 @@ import '../theme/app_styles.dart';
 class BookingStatusBadge extends StatelessWidget {
   final BookingStatus status;
 
-  const BookingStatusBadge({
-    super.key,
-    required this.status,
-  });
+  const BookingStatusBadge({super.key, required this.status});
 
   Color get _textColor => status.textColor;
 

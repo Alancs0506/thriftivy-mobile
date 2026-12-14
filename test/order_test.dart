@@ -33,39 +33,42 @@ Product _makeProduct({
 
 void main() {
   group('Model Order dan Serialisasi JSON', () {
-    test('fromJson dan toJson berfungsi dengan benar untuk tanggal dan enum', () {
-      final orderDate = DateTime(2026, 12, 12, 18, 30, 15);
-      final original = Order(
-        id: 'order-101',
-        orderCode: 'ORD-20261212-001',
-        bookingId: 'book-101',
-        productId: 'prod-1',
-        customerName: 'Contoh Pelanggan',
-        customerPhone: '080000000010',
-        orderDate: orderDate,
-        totalAmount: 120000,
-        status: OrderStatus.pending,
-        paymentStatus: PaymentStatus.unpaid,
-        paymentMethod: PaymentMethod.bankTransfer,
-        notes: 'Catatan order',
-      );
+    test(
+      'fromJson dan toJson berfungsi dengan benar untuk tanggal dan enum',
+      () {
+        final orderDate = DateTime(2026, 12, 12, 18, 30, 15);
+        final original = Order(
+          id: 'order-101',
+          orderCode: 'ORD-20261212-001',
+          bookingId: 'book-101',
+          productId: 'prod-1',
+          customerName: 'Contoh Pelanggan',
+          customerPhone: '080000000010',
+          orderDate: orderDate,
+          totalAmount: 120000,
+          status: OrderStatus.pending,
+          paymentStatus: PaymentStatus.unpaid,
+          paymentMethod: PaymentMethod.bankTransfer,
+          notes: 'Catatan order',
+        );
 
-      final json = original.toJson();
-      final decoded = Order.fromJson(json);
+        final json = original.toJson();
+        final decoded = Order.fromJson(json);
 
-      expect(decoded.id, original.id);
-      expect(decoded.orderCode, original.orderCode);
-      expect(decoded.bookingId, original.bookingId);
-      expect(decoded.productId, original.productId);
-      expect(decoded.customerName, original.customerName);
-      expect(decoded.customerPhone, original.customerPhone);
-      expect(decoded.orderDate, orderDate);
-      expect(decoded.totalAmount, 120000);
-      expect(decoded.status, OrderStatus.pending);
-      expect(decoded.paymentStatus, PaymentStatus.unpaid);
-      expect(decoded.paymentMethod, PaymentMethod.bankTransfer);
-      expect(decoded.notes, 'Catatan order');
-    });
+        expect(decoded.id, original.id);
+        expect(decoded.orderCode, original.orderCode);
+        expect(decoded.bookingId, original.bookingId);
+        expect(decoded.productId, original.productId);
+        expect(decoded.customerName, original.customerName);
+        expect(decoded.customerPhone, original.customerPhone);
+        expect(decoded.orderDate, orderDate);
+        expect(decoded.totalAmount, 120000);
+        expect(decoded.status, OrderStatus.pending);
+        expect(decoded.paymentStatus, PaymentStatus.unpaid);
+        expect(decoded.paymentMethod, PaymentMethod.bankTransfer);
+        expect(decoded.notes, 'Catatan order');
+      },
+    );
 
     test('toJson tidak menyimpan harga modal maupun keuntungan', () {
       final json = Order(
@@ -134,49 +137,73 @@ void main() {
       );
     });
 
-    test('copyWith memperbarui field dan dapat mengosongkan nilai opsional', () {
-      final original = Order(
-        id: 'order-103',
-        orderCode: 'ORD-20261212-003',
-        bookingId: 'book-103',
-        productId: 'prod-1',
-        customerName: 'Contoh Pelanggan',
-        customerPhone: '080000000012',
-        orderDate: DateTime(2026, 12, 12, 10, 0),
-        totalAmount: 120000,
-        status: OrderStatus.pending,
-        paymentStatus: PaymentStatus.unpaid,
-        paymentMethod: PaymentMethod.cash,
-        notes: 'Catatan awal',
-      );
+    test(
+      'copyWith memperbarui field dan dapat mengosongkan nilai opsional',
+      () {
+        final original = Order(
+          id: 'order-103',
+          orderCode: 'ORD-20261212-003',
+          bookingId: 'book-103',
+          productId: 'prod-1',
+          customerName: 'Contoh Pelanggan',
+          customerPhone: '080000000012',
+          orderDate: DateTime(2026, 12, 12, 10, 0),
+          totalAmount: 120000,
+          status: OrderStatus.pending,
+          paymentStatus: PaymentStatus.unpaid,
+          paymentMethod: PaymentMethod.cash,
+          notes: 'Catatan awal',
+        );
 
-      final updated = original.copyWith(
-        status: OrderStatus.completed,
-        paymentStatus: PaymentStatus.paid,
-      );
-      expect(updated.status, OrderStatus.completed);
-      expect(updated.paymentStatus, PaymentStatus.paid);
-      expect(updated.paymentMethod, PaymentMethod.cash);
-      expect(updated.notes, 'Catatan awal');
+        final updated = original.copyWith(
+          status: OrderStatus.completed,
+          paymentStatus: PaymentStatus.paid,
+        );
+        expect(updated.status, OrderStatus.completed);
+        expect(updated.paymentStatus, PaymentStatus.paid);
+        expect(updated.paymentMethod, PaymentMethod.cash);
+        expect(updated.notes, 'Catatan awal');
 
-      final cleared = original.copyWith(
-        clearPaymentMethod: true,
-        clearNotes: true,
-      );
-      expect(cleared.paymentMethod, isNull);
-      expect(cleared.notes, isNull);
-      expect(cleared.id, original.id);
-    });
+        final cleared = original.copyWith(
+          clearPaymentMethod: true,
+          clearNotes: true,
+        );
+        expect(cleared.paymentMethod, isNull);
+        expect(cleared.notes, isNull);
+        expect(cleared.id, original.id);
+      },
+    );
 
-    test('Aturan transisi status Order dan Pembayaran terpisah satu sama lain', () {
-      expect(OrderStatus.pending.canTransitionTo(OrderStatus.completed), isTrue);
-      expect(OrderStatus.pending.canTransitionTo(OrderStatus.cancelled), isTrue);
-      expect(OrderStatus.completed.canTransitionTo(OrderStatus.cancelled), isFalse);
-      expect(OrderStatus.cancelled.canTransitionTo(OrderStatus.completed), isFalse);
+    test(
+      'Aturan transisi status Order dan Pembayaran terpisah satu sama lain',
+      () {
+        expect(
+          OrderStatus.pending.canTransitionTo(OrderStatus.completed),
+          isTrue,
+        );
+        expect(
+          OrderStatus.pending.canTransitionTo(OrderStatus.cancelled),
+          isTrue,
+        );
+        expect(
+          OrderStatus.completed.canTransitionTo(OrderStatus.cancelled),
+          isFalse,
+        );
+        expect(
+          OrderStatus.cancelled.canTransitionTo(OrderStatus.completed),
+          isFalse,
+        );
 
-      expect(PaymentStatus.unpaid.canTransitionTo(PaymentStatus.paid), isTrue);
-      expect(PaymentStatus.paid.canTransitionTo(PaymentStatus.unpaid), isFalse);
-    });
+        expect(
+          PaymentStatus.unpaid.canTransitionTo(PaymentStatus.paid),
+          isTrue,
+        );
+        expect(
+          PaymentStatus.paid.canTransitionTo(PaymentStatus.unpaid),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('LocalOrderService Business Logic', () {
@@ -268,18 +295,21 @@ void main() {
       expect(updatedBooking!.status, BookingStatus.converted);
     });
 
-    test('Total harga Order berasal dari harga jual, bukan harga modal', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
+    test(
+      'Total harga Order berasal dari harga jual, bukan harga modal',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
 
-      final order = await orderService.createOrderFromBooking(
-        bookingId: booking.id,
-      );
+        final order = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+        );
 
-      final product = await findProduct('p-avail-1');
-      expect(order.totalAmount, product.sellingPrice);
-      expect(order.totalAmount, 120000);
-      expect(order.totalAmount, isNot(product.purchasePrice));
-    });
+        final product = await findProduct('p-avail-1');
+        expect(order.totalAmount, product.sellingPrice);
+        expect(order.totalAmount, 120000);
+        expect(order.totalAmount, isNot(product.purchasePrice));
+      },
+    );
 
     test('Produk tidak otomatis menjadi Sold ketika Order dibuat', () async {
       final booking = await createActiveBooking(productId: 'p-avail-1');
@@ -291,20 +321,23 @@ void main() {
       expect(product.status, isNot(ProductStatus.sold));
     });
 
-    test('Produk berubah menjadi Sold setelah pembayaran dikonfirmasi', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      final order = await orderService.createOrderFromBooking(
-        bookingId: booking.id,
-      );
+    test(
+      'Produk berubah menjadi Sold setelah pembayaran dikonfirmasi',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        final order = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+        );
 
-      await orderService.confirmPayment(
-        orderId: order.id,
-        paymentMethod: PaymentMethod.cash,
-      );
+        await orderService.confirmPayment(
+          orderId: order.id,
+          paymentMethod: PaymentMethod.cash,
+        );
 
-      final product = await findProduct('p-avail-1');
-      expect(product.status, ProductStatus.sold);
-    });
+        final product = await findProduct('p-avail-1');
+        expect(product.status, ProductStatus.sold);
+      },
+    );
 
     test('Konfirmasi pembayaran gagal dengan aman bila status produk gagal diperbarui', () async {
       final booking = await createActiveBooking(productId: 'p-avail-1');
@@ -341,132 +374,152 @@ void main() {
       );
     });
 
-    test('Kode Order unik untuk beberapa Order pada tanggal yang sama', () async {
-      final booking1 = await createActiveBooking(productId: 'p-avail-1');
-      final booking2 = await createActiveBooking(productId: 'p-avail-2');
+    test(
+      'Kode Order unik untuk beberapa Order pada tanggal yang sama',
+      () async {
+        final booking1 = await createActiveBooking(productId: 'p-avail-1');
+        final booking2 = await createActiveBooking(productId: 'p-avail-2');
 
-      final order1 = await orderService.createOrderFromBooking(
-        bookingId: booking1.id,
-        orderDate: DateTime(2026, 12, 12, 20, 0),
-      );
-      final order2 = await orderService.createOrderFromBooking(
-        bookingId: booking2.id,
-        orderDate: DateTime(2026, 12, 12, 21, 0),
-      );
+        final order1 = await orderService.createOrderFromBooking(
+          bookingId: booking1.id,
+          orderDate: DateTime(2026, 12, 12, 20, 0),
+        );
+        final order2 = await orderService.createOrderFromBooking(
+          bookingId: booking2.id,
+          orderDate: DateTime(2026, 12, 12, 21, 0),
+        );
 
-      expect(order1.orderCode, 'ORD-20261212-001');
-      expect(order2.orderCode, 'ORD-20261212-002');
-      expect(order1.orderCode, isNot(order2.orderCode));
-    });
+        expect(order1.orderCode, 'ORD-20261212-001');
+        expect(order2.orderCode, 'ORD-20261212-002');
+        expect(order1.orderCode, isNot(order2.orderCode));
+      },
+    );
 
-    test('Kode Order tidak menabrakan kode yang sudah ada di penyimpanan', () async {
-      final serviceWithExistingCode = LocalOrderService(
-        bookingService: bookingService,
-        productService: productService,
-        storage: LocalOrderStorage(
-          initialOrders: [
-            Order(
-              id: 'order-existing',
-              orderCode: 'ORD-20261212-001',
-              bookingId: 'book-existing',
-              productId: 'p-booked',
-              customerName: 'Pelanggan Lama',
-              customerPhone: '080000000099',
-              orderDate: DateTime(2026, 12, 12, 8, 0),
-              totalAmount: 120000,
-              status: OrderStatus.pending,
-              paymentStatus: PaymentStatus.unpaid,
-            ),
-          ],
-        ),
-        simulatedDelay: Duration.zero,
-      );
+    test(
+      'Kode Order tidak menabrakan kode yang sudah ada di penyimpanan',
+      () async {
+        final serviceWithExistingCode = LocalOrderService(
+          bookingService: bookingService,
+          productService: productService,
+          storage: LocalOrderStorage(
+            initialOrders: [
+              Order(
+                id: 'order-existing',
+                orderCode: 'ORD-20261212-001',
+                bookingId: 'book-existing',
+                productId: 'p-booked',
+                customerName: 'Pelanggan Lama',
+                customerPhone: '080000000099',
+                orderDate: DateTime(2026, 12, 12, 8, 0),
+                totalAmount: 120000,
+                status: OrderStatus.pending,
+                paymentStatus: PaymentStatus.unpaid,
+              ),
+            ],
+          ),
+          simulatedDelay: Duration.zero,
+        );
 
-      expect(
-        serviceWithExistingCode.generateOrderCode(date: DateTime(2026, 12, 12)),
-        'ORD-20261212-002',
-      );
-    });
+        expect(
+          serviceWithExistingCode.generateOrderCode(
+            date: DateTime(2026, 12, 12),
+          ),
+          'ORD-20261212-002',
+        );
+      },
+    );
 
-    test('Order dapat diambil berdasarkan ID, kode, dan nomor pelanggan', () async {
-      final booking = await createActiveBooking(
-        productId: 'p-avail-1',
-        customerName: 'Siti Aisyah',
-        customerPhone: '081234567801',
-      );
-      final created = await orderService.createOrderFromBooking(
-        bookingId: booking.id,
-        orderDate: DateTime(2026, 12, 12, 20, 0),
-      );
+    test(
+      'Order dapat diambil berdasarkan ID, kode, dan nomor pelanggan',
+      () async {
+        final booking = await createActiveBooking(
+          productId: 'p-avail-1',
+          customerName: 'Siti Aisyah',
+          customerPhone: '081234567801',
+        );
+        final created = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+          orderDate: DateTime(2026, 12, 12, 20, 0),
+        );
 
-      final byId = await orderService.getOrderById(created.id);
-      expect(byId, isNotNull);
-      expect(byId!.orderCode, created.orderCode);
-      expect(await orderService.getOrderById('tidak-ada'), isNull);
-      expect(await orderService.getOrderById('   '), isNull);
+        final byId = await orderService.getOrderById(created.id);
+        expect(byId, isNotNull);
+        expect(byId!.orderCode, created.orderCode);
+        expect(await orderService.getOrderById('tidak-ada'), isNull);
+        expect(await orderService.getOrderById('   '), isNull);
 
-      final byCode = await orderService.getOrderByCode(created.orderCode);
-      expect(byCode, isNotNull);
-      expect(byCode!.id, created.id);
-      expect(
-        (await orderService.getOrderByCode('ord-20261212-001'))?.id,
-        created.id,
-      );
-      expect(await orderService.getOrderByCode('ORD-99999999-999'), isNull);
+        final byCode = await orderService.getOrderByCode(created.orderCode);
+        expect(byCode, isNotNull);
+        expect(byCode!.id, created.id);
+        expect(
+          (await orderService.getOrderByCode('ord-20261212-001'))?.id,
+          created.id,
+        );
+        expect(await orderService.getOrderByCode('ORD-99999999-999'), isNull);
 
-      final byCustomer = await orderService.getOrdersByCustomerPhone(
-        '081234567801',
-      );
-      expect(byCustomer.map((order) => order.id), [created.id]);
-      expect(
-        await orderService.getOrdersByCustomerPhone('080000000000'),
-        isEmpty,
-      );
+        final byCustomer = await orderService.getOrdersByCustomerPhone(
+          '081234567801',
+        );
+        expect(byCustomer.map((order) => order.id), [created.id]);
+        expect(
+          await orderService.getOrdersByCustomerPhone('080000000000'),
+          isEmpty,
+        );
 
-      final allOrders = await orderService.getOrders();
-      expect(allOrders.length, 1);
-    });
+        final allOrders = await orderService.getOrders();
+        expect(allOrders.length, 1);
+      },
+    );
 
-    test('Booking yang sudah pernah dikonversi tidak dapat dikonversi lagi', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      await orderService.createOrderFromBooking(bookingId: booking.id);
+    test(
+      'Booking yang sudah pernah dikonversi tidak dapat dikonversi lagi',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        await orderService.createOrderFromBooking(bookingId: booking.id);
 
-      await expectLater(
-        () => orderService.createOrderFromBooking(bookingId: booking.id),
-        throwsA(isA<OrderException>()),
-      );
+        await expectLater(
+          () => orderService.createOrderFromBooking(bookingId: booking.id),
+          throwsA(isA<OrderException>()),
+        );
 
-      final orders = await orderService.getOrders();
-      expect(orders.length, 1);
-      expect(await orderService.isBookingConverted(booking.id), isTrue);
-      expect(await orderService.canConvertBooking(booking.id), isFalse);
-    });
+        final orders = await orderService.getOrders();
+        expect(orders.length, 1);
+        expect(await orderService.isBookingConverted(booking.id), isTrue);
+        expect(await orderService.canConvertBooking(booking.id), isFalse);
+      },
+    );
 
-    test('Booking yang dibatalkan tidak dapat dikonversi menjadi Order', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      await bookingService.cancelBooking(booking.id);
+    test(
+      'Booking yang dibatalkan tidak dapat dikonversi menjadi Order',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        await bookingService.cancelBooking(booking.id);
 
-      await expectLater(
-        () => orderService.createOrderFromBooking(bookingId: booking.id),
-        throwsA(isA<OrderException>()),
-      );
-      expect(await orderService.getOrders(), isEmpty);
-      expect(await orderService.canConvertBooking(booking.id), isFalse);
-    });
+        await expectLater(
+          () => orderService.createOrderFromBooking(bookingId: booking.id),
+          throwsA(isA<OrderException>()),
+        );
+        expect(await orderService.getOrders(), isEmpty);
+        expect(await orderService.canConvertBooking(booking.id), isFalse);
+      },
+    );
 
-    test('Booking yang kedaluwarsa tidak dapat dikonversi menjadi Order', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      await bookingService.updateBookingStatus(
-        bookingId: booking.id,
-        newStatus: BookingStatus.expired,
-      );
+    test(
+      'Booking yang kedaluwarsa tidak dapat dikonversi menjadi Order',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        await bookingService.updateBookingStatus(
+          bookingId: booking.id,
+          newStatus: BookingStatus.expired,
+        );
 
-      await expectLater(
-        () => orderService.createOrderFromBooking(bookingId: booking.id),
-        throwsA(isA<OrderException>()),
-      );
-      expect(await orderService.getOrders(), isEmpty);
-    });
+        await expectLater(
+          () => orderService.createOrderFromBooking(bookingId: booking.id),
+          throwsA(isA<OrderException>()),
+        );
+        expect(await orderService.getOrders(), isEmpty);
+      },
+    );
 
     test('Booking yang tidak ditemukan atau ID kosong ditolak', () async {
       await expectLater(
@@ -480,52 +533,56 @@ void main() {
       expect(await orderService.isBookingConverted('tidak-ada'), isFalse);
     });
 
-    test('Produk Sold atau tidak lagi terikat booking tidak dapat digunakan', () async {
-      final inconsistentService = LocalOrderService(
-        bookingService: LocalBookingService(
-          productService: productService,
-          storage: LocalBookingStorage(
-            initialBookings: [
-              Booking(
-                id: 'b-sold',
-                bookingCode: 'BK-20261212-010',
-                productId: 'p-sold',
-                customerName: 'Pelanggan Sold',
-                customerPhone: '080000000021',
-                source: BookingSource.whatsapp,
-                bookingDate: DateTime(2026, 12, 12, 10, 0),
-                status: BookingStatus.active,
-              ),
-              Booking(
-                id: 'b-released',
-                bookingCode: 'BK-20261212-011',
-                productId: 'p-avail-2',
-                customerName: 'Pelanggan Lepas',
-                customerPhone: '080000000022',
-                source: BookingSource.tiktokLive,
-                bookingDate: DateTime(2026, 12, 12, 11, 0),
-                status: BookingStatus.active,
-              ),
-            ],
+    test(
+      'Produk Sold atau tidak lagi terikat booking tidak dapat digunakan',
+      () async {
+        final inconsistentService = LocalOrderService(
+          bookingService: LocalBookingService(
+            productService: productService,
+            storage: LocalBookingStorage(
+              initialBookings: [
+                Booking(
+                  id: 'b-sold',
+                  bookingCode: 'BK-20261212-010',
+                  productId: 'p-sold',
+                  customerName: 'Pelanggan Sold',
+                  customerPhone: '080000000021',
+                  source: BookingSource.whatsapp,
+                  bookingDate: DateTime(2026, 12, 12, 10, 0),
+                  status: BookingStatus.active,
+                ),
+                Booking(
+                  id: 'b-released',
+                  bookingCode: 'BK-20261212-011',
+                  productId: 'p-avail-2',
+                  customerName: 'Pelanggan Lepas',
+                  customerPhone: '080000000022',
+                  source: BookingSource.tiktokLive,
+                  bookingDate: DateTime(2026, 12, 12, 11, 0),
+                  status: BookingStatus.active,
+                ),
+              ],
+            ),
+            simulatedDelay: Duration.zero,
           ),
+          productService: productService,
+          storage: LocalOrderStorage(initialOrders: const []),
           simulatedDelay: Duration.zero,
-        ),
-        productService: productService,
-        storage: LocalOrderStorage(initialOrders: const []),
-        simulatedDelay: Duration.zero,
-      );
+        );
 
-      await expectLater(
-        () => inconsistentService.createOrderFromBooking(bookingId: 'b-sold'),
-        throwsA(isA<OrderException>()),
-      );
-      await expectLater(
-        () =>
-            inconsistentService.createOrderFromBooking(bookingId: 'b-released'),
-        throwsA(isA<OrderException>()),
-      );
-      expect(await inconsistentService.getOrders(), isEmpty);
-    });
+        await expectLater(
+          () => inconsistentService.createOrderFromBooking(bookingId: 'b-sold'),
+          throwsA(isA<OrderException>()),
+        );
+        await expectLater(
+          () => inconsistentService.createOrderFromBooking(
+            bookingId: 'b-released',
+          ),
+          throwsA(isA<OrderException>()),
+        );
+        expect(await inconsistentService.getOrders(), isEmpty);
+      },
+    );
 
     test('Produk yang tidak ditemukan pada Booking ditolak', () async {
       final missingProductService = LocalOrderService(
@@ -560,24 +617,27 @@ void main() {
       );
     });
 
-    test('Konfirmasi pembayaran mengubah Unpaid menjadi Paid dan menyimpan metode', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      final order = await orderService.createOrderFromBooking(
-        bookingId: booking.id,
-      );
+    test(
+      'Konfirmasi pembayaran mengubah Unpaid menjadi Paid dan menyimpan metode',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        final order = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+        );
 
-      final paid = await orderService.confirmPayment(
-        orderId: order.id,
-        paymentMethod: PaymentMethod.bankTransfer,
-      );
+        final paid = await orderService.confirmPayment(
+          orderId: order.id,
+          paymentMethod: PaymentMethod.bankTransfer,
+        );
 
-      expect(paid.paymentStatus, PaymentStatus.paid);
-      expect(paid.paymentMethod, PaymentMethod.bankTransfer);
-      expect(paid.status, OrderStatus.completed);
+        expect(paid.paymentStatus, PaymentStatus.paid);
+        expect(paid.paymentMethod, PaymentMethod.bankTransfer);
+        expect(paid.status, OrderStatus.completed);
 
-      final stored = await orderService.getOrderById(order.id);
-      expect(stored!.paymentStatus, PaymentStatus.paid);
-    });
+        final stored = await orderService.getOrderById(order.id);
+        expect(stored!.paymentStatus, PaymentStatus.paid);
+      },
+    );
 
     test('Status pembayaran tidak dapat diubah secara sembarangan', () async {
       final booking = await createActiveBooking(productId: 'p-avail-1');
@@ -618,43 +678,46 @@ void main() {
       );
     });
 
-    test('Order hanya dapat Completed setelah pembayaran dikonfirmasi', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      final order = await orderService.createOrderFromBooking(
-        bookingId: booking.id,
-      );
+    test(
+      'Order hanya dapat Completed setelah pembayaran dikonfirmasi',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        final order = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+        );
 
-      await expectLater(
-        () => orderService.updateOrderStatus(
+        await expectLater(
+          () => orderService.updateOrderStatus(
+            orderId: order.id,
+            newStatus: OrderStatus.completed,
+          ),
+          throwsA(isA<OrderException>()),
+        );
+
+        await orderService.confirmPayment(
           orderId: order.id,
-          newStatus: OrderStatus.completed,
-        ),
-        throwsA(isA<OrderException>()),
-      );
+          paymentMethod: PaymentMethod.cash,
+        );
 
-      await orderService.confirmPayment(
-        orderId: order.id,
-        paymentMethod: PaymentMethod.cash,
-      );
+        // Konfirmasi pembayaran langsung menyelesaikan Order.
+        final completed = await orderService.getOrderById(order.id);
+        expect(completed!.status, OrderStatus.completed);
+        expect(completed.paymentStatus, PaymentStatus.paid);
 
-      // Konfirmasi pembayaran langsung menyelesaikan Order.
-      final completed = await orderService.getOrderById(order.id);
-      expect(completed!.status, OrderStatus.completed);
-      expect(completed.paymentStatus, PaymentStatus.paid);
-
-      // Order yang sudah selesai tidak dapat dibatalkan.
-      await expectLater(
-        () => orderService.cancelOrder(order.id),
-        throwsA(isA<OrderException>()),
-      );
-      await expectLater(
-        () => orderService.updateOrderStatus(
-          orderId: order.id,
-          newStatus: OrderStatus.cancelled,
-        ),
-        throwsA(isA<OrderException>()),
-      );
-    });
+        // Order yang sudah selesai tidak dapat dibatalkan.
+        await expectLater(
+          () => orderService.cancelOrder(order.id),
+          throwsA(isA<OrderException>()),
+        );
+        await expectLater(
+          () => orderService.updateOrderStatus(
+            orderId: order.id,
+            newStatus: OrderStatus.cancelled,
+          ),
+          throwsA(isA<OrderException>()),
+        );
+      },
+    );
 
     test('Order dapat diambil berdasarkan Booking sumbernya', () async {
       final booking = await createActiveBooking(productId: 'p-avail-1');
@@ -753,25 +816,29 @@ void main() {
       expect(await orderService.canConvertBooking(cancelled.id), isFalse);
     });
 
-    test('Order tidak tersimpan apabila penandaan Booking converted gagal', () async {
-      final booking = await createActiveBooking(productId: 'p-avail-1');
-      final failingOrderService = LocalOrderService(
-        bookingService: _FailingConvertBookingService(
+    test(
+      'Order tidak tersimpan apabila penandaan Booking converted gagal',
+      () async {
+        final booking = await createActiveBooking(productId: 'p-avail-1');
+        final failingOrderService = LocalOrderService(
+          bookingService: _FailingConvertBookingService(
+            productService: productService,
+            storage: LocalBookingStorage(initialBookings: [booking]),
+          ),
           productService: productService,
-          storage: LocalBookingStorage(initialBookings: [booking]),
-        ),
-        productService: productService,
-        storage: LocalOrderStorage(initialOrders: const []),
-        simulatedDelay: Duration.zero,
-      );
+          storage: LocalOrderStorage(initialOrders: const []),
+          simulatedDelay: Duration.zero,
+        );
 
-      await expectLater(
-        () => failingOrderService.createOrderFromBooking(bookingId: booking.id),
-        throwsA(isA<OrderException>()),
-      );
+        await expectLater(
+          () =>
+              failingOrderService.createOrderFromBooking(bookingId: booking.id),
+          throwsA(isA<OrderException>()),
+        );
 
-      expect(await failingOrderService.getOrders(), isEmpty);
-    });
+        expect(await failingOrderService.getOrders(), isEmpty);
+      },
+    );
   });
 }
 

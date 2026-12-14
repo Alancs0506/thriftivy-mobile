@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
@@ -9,10 +10,7 @@ import '../utils/app_constants.dart';
 class ThriftivyLogo extends StatelessWidget {
   final double size;
 
-  const ThriftivyLogo({
-    super.key,
-    this.size = 48,
-  });
+  const ThriftivyLogo({super.key, this.size = 48});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +28,8 @@ class ThriftivyLogo extends StatelessWidget {
         fit: BoxFit.contain,
         errorBuilder: (context, error, stackTrace) {
           return Tooltip(
-            message: 'Logo asli belum ditambahkan ke ${AppConstants.logoAssetPath}',
+            message:
+                'Logo asli belum ditambahkan ke ${AppConstants.logoAssetPath}',
             child: Center(
               child: FittedBox(
                 fit: BoxFit.scaleDown,

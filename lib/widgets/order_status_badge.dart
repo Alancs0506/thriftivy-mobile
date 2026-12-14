@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/order.dart';
 import '../theme/app_styles.dart';
 
@@ -7,10 +8,7 @@ import '../theme/app_styles.dart';
 class OrderStatusBadge extends StatelessWidget {
   final OrderStatus status;
 
-  const OrderStatusBadge({
-    super.key,
-    required this.status,
-  });
+  const OrderStatusBadge({super.key, required this.status});
 
   Color get _textColor => status.textColor;
 

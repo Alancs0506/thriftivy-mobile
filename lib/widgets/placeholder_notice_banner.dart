@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 
@@ -47,10 +48,7 @@ class PlaceholderNoticeBanner extends StatelessWidget {
                   style: AppStyles.titleMedium.copyWith(fontSize: 14),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  message,
-                  style: AppStyles.bodySmall,
-                ),
+                Text(message, style: AppStyles.bodySmall),
               ],
             ),
           ),

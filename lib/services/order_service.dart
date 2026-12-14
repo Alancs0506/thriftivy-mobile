@@ -411,12 +411,39 @@ class LocalOrderService implements OrderService {
       throw OrderException('Gagal memperbarui status order: $e');
     }
 
+    if (newStatus == OrderStatus.cancelled) {
+      await _releaseStockAndCancelBooking(existing);
+    }
+
     return updatedOrder;
+  }
+
+  /// Pembatalan Order unpaid melepaskan stok produk dan membatalkan booking
+  /// terkait. Pada backend Supabase seluruh langkah ini atomik dalam RPC
+  /// cancel_order; implementasi lokal in-memory mengikuti aturan yang sama.
+  Future<void> _releaseStockAndCancelBooking(Order order) async {
+    final product = await _findProductById(order.productId);
+    if (product != null && product.status == ProductStatus.booked) {
+      await productService.updateProduct(
+        product.copyWith(status: ProductStatus.available),
+      );
+    }
+
+    final booking = await bookingService.getBookingById(order.bookingId);
+    if (booking != null && booking.status != BookingStatus.cancelled) {
+      final bookingServiceRef = bookingService;
+      if (bookingServiceRef is LocalBookingService) {
+        await bookingServiceRef.adminCancelConvertedBooking(order.bookingId);
+      }
+    }
   }
 
   @override
   Future<Order> cancelOrder(String orderId) {
-    return updateOrderStatus(orderId: orderId, newStatus: OrderStatus.cancelled);
+    return updateOrderStatus(
+      orderId: orderId,
+      newStatus: OrderStatus.cancelled,
+    );
   }
 
   @override
@@ -552,7 +579,9 @@ class LocalOrderService implements OrderService {
     );
   }
 
-  Future<_ConversionCandidate> _resolveConvertibleBooking(String bookingId) async {
+  Future<_ConversionCandidate> _resolveConvertibleBooking(
+    String bookingId,
+  ) async {
     final trimmedId = bookingId.trim();
     if (trimmedId.isEmpty) {
       throw const OrderException('ID booking wajib diisi.');

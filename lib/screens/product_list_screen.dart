@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/product.dart';
 import '../models/user_role.dart';
 import '../routes/app_routes.dart';
@@ -193,23 +194,28 @@ class _ProductListScreenState extends State<ProductListScreen> {
     }
 
     if (menu.id == AppMenuId.bookings) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.bookings,
-        arguments: widget.currentUser,
-      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.bookings, arguments: widget.currentUser);
       return;
     }
 
     if (menu.id == AppMenuId.orders) {
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.orders,
-        arguments: widget.currentUser,
-      );
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.orders, arguments: widget.currentUser);
+      return;
+    }
+
+    final fallbackRoute = AppRoutes.routeForMenu(menu.id);
+    if (fallbackRoute != null) {
+      Navigator.of(context)
+          .pushReplacementNamed(fallbackRoute, arguments: widget.currentUser);
       return;
     }
 
     _showSnackBar(
-      'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
+      'Menu ${menu.title} belum tersedia untuk akses ${widget.currentUser.role.displayName}.',
     );
   }
 
@@ -217,10 +223,8 @@ class _ProductListScreenState extends State<ProductListScreen> {
     Navigator.of(context).pop();
     await widget.authService.logout();
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.login,
-      (route) => false,
-    );
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
   @override
@@ -299,10 +303,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
             key: const Key('products_menu_button'),
             tooltip: 'Buka menu navigasi',
             onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            icon: const Icon(
-              Icons.menu_rounded,
-              color: AppColors.darkBrown,
-            ),
+            icon: const Icon(Icons.menu_rounded, color: AppColors.darkBrown),
           ),
         ),
         const SizedBox(width: 12),
@@ -310,10 +311,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Produk & Stok',
-                style: AppStyles.headlineLarge,
-              ),
+              const Text('Produk & Stok', style: AppStyles.headlineLarge),
               Text(
                 '${counts.total} item tersimpan lokal',
                 style: AppStyles.bodySmall,
@@ -414,8 +412,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
                   if (widget.productService.isLocalStorage) ...[
                     const PlaceholderNoticeBanner(
                       title: 'Penyimpanan Lokal Sementara',
-                      message:
-                          'Data produk disimpan sementara di perangkat (belum terhubung ke REST API atau database PostgreSQL).',
+                      message: 'Data produk disimpan sementara di perangkat (belum terhubung ke REST API atau database PostgreSQL).',
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -674,10 +671,8 @@ class _ProductListScreenState extends State<ProductListScreen> {
           child: Text('Semua Kategori'),
         ),
         ...Category.defaults.map(
-          (cat) => DropdownMenuItem<String?>(
-            value: cat.name,
-            child: Text(cat.name),
-          ),
+          (cat) =>
+              DropdownMenuItem<String?>(value: cat.name, child: Text(cat.name)),
         ),
       ],
       onChanged: (value) {
@@ -701,10 +696,8 @@ class _ProductListScreenState extends State<ProductListScreen> {
           child: Text('Semua Brand'),
         ),
         ..._availableBrands.map(
-          (brand) => DropdownMenuItem<String?>(
-            value: brand,
-            child: Text(brand),
-          ),
+          (brand) =>
+              DropdownMenuItem<String?>(value: brand, child: Text(brand)),
         ),
       ],
       onChanged: (value) {
@@ -768,9 +761,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            isFiltering
-                ? 'Produk tidak ditemukan'
-                : 'Belum ada data produk',
+            isFiltering ? 'Produk tidak ditemukan' : 'Belum ada data produk',
             style: AppStyles.titleMedium,
           ),
           const SizedBox(height: 6),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../models/product.dart';
 import '../models/user_role.dart';
 import '../services/product_service.dart';
@@ -56,7 +57,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _isSaving = false;
   String? _errorMessage;
 
-  bool get _canEditPurchasePrice => widget.currentUser.role.canEditPurchasePrice;
+  bool get _canEditPurchasePrice =>
+      widget.currentUser.role.canEditPurchasePrice;
 
   @override
   void initState() {
@@ -325,9 +327,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final title = widget.isEditMode ? 'Edit Produk' : 'Tambah Produk';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -553,8 +553,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                             controller: _descriptionController,
                             enabled: !_isSaving,
                             maxLines: 3,
-                            validator: (v) =>
-                                _validateRequired(v, 'Deskripsi'),
+                            validator: (v) => _validateRequired(v, 'Deskripsi'),
                             decoration: AppStyles.inputDecoration(
                               label: 'Deskripsi *',
                               hint: 'Jelaskan detail bahan, minus/kelebihan produk',
@@ -703,19 +702,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       color: AppColors.coralRedDark,
                     ),
                     label: const Text('Hapus Foto'),
-                    style: AppStyles.secondaryButtonStyle(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ).copyWith(
-                      foregroundColor: const WidgetStatePropertyAll(
-                        AppColors.coralRedDark,
-                      ),
-                      side: const WidgetStatePropertyAll(
-                        BorderSide(color: AppColors.coralRed, width: 1.2),
-                      ),
-                    ),
+                    style:
+                        AppStyles.secondaryButtonStyle(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ).copyWith(
+                          foregroundColor: const WidgetStatePropertyAll(
+                            AppColors.coralRedDark,
+                          ),
+                          side: const WidgetStatePropertyAll(
+                            BorderSide(color: AppColors.coralRed, width: 1.2),
+                          ),
+                        ),
                   ),
                 ),
               ],

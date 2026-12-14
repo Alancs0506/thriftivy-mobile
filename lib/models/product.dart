@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
 /// Status ketersediaan barang thrift unik (1 stok per produk).
-enum ProductStatus {
-  available,
-  booked,
-  sold,
-}
+enum ProductStatus { available, booked, sold }
 
 /// Ekstensi label dan warna tema untuk [ProductStatus].
 extension ProductStatusX on ProductStatus {
@@ -62,10 +59,7 @@ class Brand {
   final String id;
   final String name;
 
-  const Brand({
-    required this.id,
-    required this.name,
-  });
+  const Brand({required this.id, required this.name});
 
   static const List<Brand> defaults = [
     Brand(id: 'brand-uniqlo', name: 'Uniqlo'),
@@ -82,10 +76,7 @@ class Category {
   final String id;
   final String name;
 
-  const Category({
-    required this.id,
-    required this.name,
-  });
+  const Category({required this.id, required this.name});
 
   static const List<Category> defaults = [
     Category(id: 'cat-baju', name: 'Baju'),

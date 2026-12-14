@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/dashboard_summary.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
@@ -8,11 +9,7 @@ class PlannedModuleCard extends StatelessWidget {
   final PlannedModuleItem module;
   final VoidCallback? onTap;
 
-  const PlannedModuleCard({
-    super.key,
-    required this.module,
-    this.onTap,
-  });
+  const PlannedModuleCard({super.key, required this.module, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -88,10 +85,7 @@ class PlannedModuleCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      module.description,
-                      style: AppStyles.bodySmall,
-                    ),
+                    Text(module.description, style: AppStyles.bodySmall),
                   ],
                 ),
               ),

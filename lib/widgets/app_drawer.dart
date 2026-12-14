@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/user_role.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
@@ -80,10 +81,7 @@ class AppDrawer extends StatelessWidget {
               const ThriftivyLogo(size: 36),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text(
-                  AppConstants.appName,
-                  style: AppStyles.titleLarge,
-                ),
+                child: Text(AppConstants.appName, style: AppStyles.titleLarge),
               ),
               if (isSimulationMode)
                 Container(

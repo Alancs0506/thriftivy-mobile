@@ -42,33 +42,36 @@ class _FailingUpdateProductService extends LocalProductService {
 
 void main() {
   group('Model Booking dan Serialisasi JSON', () {
-    test('fromJson dan toJson berfungsi dengan benar untuk tanggal dan enum', () {
-      final bookingDate = DateTime(2026, 12, 12, 18, 30, 15);
-      final original = Booking(
-        id: 'book-101',
-        bookingCode: 'BK-20261212-001',
-        productId: 'prod-1',
-        customerName: 'Contoh Pelanggan',
-        customerPhone: '080000000010',
-        source: BookingSource.tiktokLive,
-        bookingDate: bookingDate,
-        status: BookingStatus.active,
-        notes: 'Catatan live sesi malam',
-      );
+    test(
+      'fromJson dan toJson berfungsi dengan benar untuk tanggal dan enum',
+      () {
+        final bookingDate = DateTime(2026, 12, 12, 18, 30, 15);
+        final original = Booking(
+          id: 'book-101',
+          bookingCode: 'BK-20261212-001',
+          productId: 'prod-1',
+          customerName: 'Contoh Pelanggan',
+          customerPhone: '080000000010',
+          source: BookingSource.tiktokLive,
+          bookingDate: bookingDate,
+          status: BookingStatus.active,
+          notes: 'Catatan live sesi malam',
+        );
 
-      final json = original.toJson();
-      final decoded = Booking.fromJson(json);
+        final json = original.toJson();
+        final decoded = Booking.fromJson(json);
 
-      expect(decoded.id, original.id);
-      expect(decoded.bookingCode, original.bookingCode);
-      expect(decoded.productId, original.productId);
-      expect(decoded.customerName, original.customerName);
-      expect(decoded.customerPhone, original.customerPhone);
-      expect(decoded.source, BookingSource.tiktokLive);
-      expect(decoded.bookingDate, bookingDate);
-      expect(decoded.status, BookingStatus.active);
-      expect(decoded.notes, 'Catatan live sesi malam');
-    });
+        expect(decoded.id, original.id);
+        expect(decoded.bookingCode, original.bookingCode);
+        expect(decoded.productId, original.productId);
+        expect(decoded.customerName, original.customerName);
+        expect(decoded.customerPhone, original.customerPhone);
+        expect(decoded.source, BookingSource.tiktokLive);
+        expect(decoded.bookingDate, bookingDate);
+        expect(decoded.status, BookingStatus.active);
+        expect(decoded.notes, 'Catatan live sesi malam');
+      },
+    );
 
     test('fromJson menolak data wajib kosong, enum tidak dikenal, dan tanggal tidak valid', () {
       expect(
@@ -153,28 +156,31 @@ void main() {
       );
     });
 
-    test('Booking berhasil dibuat dan mengubah status produk menjadi Booked', () async {
-      final created = await bookingService.createBooking(
-        productId: 'p-avail-1',
-        customerName: 'Contoh Pembeli A',
-        customerPhone: '080000000011',
-        source: BookingSource.tiktokLive,
-        notes: 'Keep sampai konfirmasi',
-        bookingDate: DateTime(2026, 12, 12, 19, 0),
-      );
+    test(
+      'Booking berhasil dibuat dan mengubah status produk menjadi Booked',
+      () async {
+        final created = await bookingService.createBooking(
+          productId: 'p-avail-1',
+          customerName: 'Contoh Pembeli A',
+          customerPhone: '080000000011',
+          source: BookingSource.tiktokLive,
+          notes: 'Keep sampai konfirmasi',
+          bookingDate: DateTime(2026, 12, 12, 19, 0),
+        );
 
-      expect(created.status, BookingStatus.active);
-      expect(created.source, BookingSource.tiktokLive);
-      expect(created.bookingCode, 'BK-20261212-001');
+        expect(created.status, BookingStatus.active);
+        expect(created.source, BookingSource.tiktokLive);
+        expect(created.bookingCode, 'BK-20261212-001');
 
-      final products = await productService.getProducts();
-      final updatedProduct = products.firstWhere((p) => p.id == 'p-avail-1');
-      expect(updatedProduct.status, ProductStatus.booked);
-      expect(
-        await bookingService.hasActiveBookingForProduct('p-avail-1'),
-        isTrue,
-      );
-    });
+        final products = await productService.getProducts();
+        final updatedProduct = products.firstWhere((p) => p.id == 'p-avail-1');
+        expect(updatedProduct.status, ProductStatus.booked);
+        expect(
+          await bookingService.hasActiveBookingForProduct('p-avail-1'),
+          isTrue,
+        );
+      },
+    );
 
     test('Booking tidak dapat dibuat jika produk sudah Booked', () async {
       await expectLater(
@@ -251,48 +257,54 @@ void main() {
       );
     });
 
-    test('Pembatalan booking mengembalikan status produk menjadi Available', () async {
-      final created = await bookingService.createBooking(
-        productId: 'p-avail-1',
-        customerName: 'Contoh Pembeli Batal',
-        customerPhone: '080000000018',
-        source: BookingSource.whatsapp,
-      );
+    test(
+      'Pembatalan booking mengembalikan status produk menjadi Available',
+      () async {
+        final created = await bookingService.createBooking(
+          productId: 'p-avail-1',
+          customerName: 'Contoh Pembeli Batal',
+          customerPhone: '080000000018',
+          source: BookingSource.whatsapp,
+        );
 
-      final cancelled = await bookingService.cancelBooking(created.id);
-      expect(cancelled.status, BookingStatus.cancelled);
+        final cancelled = await bookingService.cancelBooking(created.id);
+        expect(cancelled.status, BookingStatus.cancelled);
 
-      final products = await productService.getProducts();
-      final product = products.firstWhere((p) => p.id == 'p-avail-1');
-      expect(product.status, ProductStatus.available);
-      expect(
-        await bookingService.hasActiveBookingForProduct('p-avail-1'),
-        isFalse,
-      );
-    });
+        final products = await productService.getProducts();
+        final product = products.firstWhere((p) => p.id == 'p-avail-1');
+        expect(product.status, ProductStatus.available);
+        expect(
+          await bookingService.hasActiveBookingForProduct('p-avail-1'),
+          isFalse,
+        );
+      },
+    );
 
-    test('Booking Expired mengembalikan status produk menjadi Available', () async {
-      final created = await bookingService.createBooking(
-        productId: 'p-avail-1',
-        customerName: 'Contoh Pembeli Expired',
-        customerPhone: '080000000019',
-        source: BookingSource.tiktokLive,
-      );
+    test(
+      'Booking Expired mengembalikan status produk menjadi Available',
+      () async {
+        final created = await bookingService.createBooking(
+          productId: 'p-avail-1',
+          customerName: 'Contoh Pembeli Expired',
+          customerPhone: '080000000019',
+          source: BookingSource.tiktokLive,
+        );
 
-      final expired = await bookingService.updateBookingStatus(
-        bookingId: created.id,
-        newStatus: BookingStatus.expired,
-      );
-      expect(expired.status, BookingStatus.expired);
+        final expired = await bookingService.updateBookingStatus(
+          bookingId: created.id,
+          newStatus: BookingStatus.expired,
+        );
+        expect(expired.status, BookingStatus.expired);
 
-      final products = await productService.getProducts();
-      final product = products.firstWhere((p) => p.id == 'p-avail-1');
-      expect(product.status, ProductStatus.available);
-      expect(
-        await bookingService.hasActiveBookingForProduct('p-avail-1'),
-        isFalse,
-      );
-    });
+        final products = await productService.getProducts();
+        final product = products.firstWhere((p) => p.id == 'p-avail-1');
+        expect(product.status, ProductStatus.available);
+        expect(
+          await bookingService.hasActiveBookingForProduct('p-avail-1'),
+          isFalse,
+        );
+      },
+    );
 
     test('Booking Converted tidak dapat dibatalkan dan menjaga status produk tetap Sold', () async {
       final created = await bookingService.createBooking(
@@ -366,65 +378,71 @@ void main() {
       expect(allList.length, 2);
     });
 
-    test('Kode booking tidak duplikat dalam data yang dikelola service', () async {
-      final date = DateTime(2026, 12, 12, 12, 0);
-      final b1 = await bookingService.createBooking(
-        productId: 'p-avail-1',
-        customerName: 'Contoh Pembeli X',
-        customerPhone: '080000000023',
-        source: BookingSource.tiktokLive,
-        bookingDate: date,
-      );
-      final b2 = await bookingService.createBooking(
-        productId: 'p-avail-2',
-        customerName: 'Contoh Pembeli Y',
-        customerPhone: '080000000024',
-        source: BookingSource.whatsapp,
-        bookingDate: date,
-      );
-      await bookingService.cancelBooking(b1.id);
-      final b3 = await bookingService.createBooking(
-        productId: 'p-avail-1',
-        customerName: 'Contoh Pembeli Z',
-        customerPhone: '080000000025',
-        source: BookingSource.whatsapp,
-        bookingDate: date,
-      );
-
-      final codes = {b1.bookingCode, b2.bookingCode, b3.bookingCode};
-      expect(codes.length, 3);
-      expect(b1.bookingCode, 'BK-20261212-001');
-      expect(b2.bookingCode, 'BK-20261212-002');
-      expect(b3.bookingCode, 'BK-20261212-003');
-    });
-
-    test('Booking tidak tersimpan apabila pembaruan status produk gagal', () async {
-      final failingProductService = _FailingUpdateProductService(
-        initialProducts: [
-          _TestBookingFixtures.makeProduct(
-            id: 'p-fail',
-            code: 'TF-FAIL-01',
-            status: ProductStatus.available,
-          ),
-        ],
-      );
-      final safeBookingService = LocalBookingService(
-        productService: failingProductService,
-        storage: LocalBookingStorage(initialBookings: const []),
-        simulatedDelay: Duration.zero,
-      );
-
-      await expectLater(
-        () => safeBookingService.createBooking(
-          productId: 'p-fail',
-          customerName: 'Contoh Pembeli Fail',
-          customerPhone: '080000000026',
+    test(
+      'Kode booking tidak duplikat dalam data yang dikelola service',
+      () async {
+        final date = DateTime(2026, 12, 12, 12, 0);
+        final b1 = await bookingService.createBooking(
+          productId: 'p-avail-1',
+          customerName: 'Contoh Pembeli X',
+          customerPhone: '080000000023',
           source: BookingSource.tiktokLive,
-        ),
-        throwsA(isA<BookingException>()),
-      );
+          bookingDate: date,
+        );
+        final b2 = await bookingService.createBooking(
+          productId: 'p-avail-2',
+          customerName: 'Contoh Pembeli Y',
+          customerPhone: '080000000024',
+          source: BookingSource.whatsapp,
+          bookingDate: date,
+        );
+        await bookingService.cancelBooking(b1.id);
+        final b3 = await bookingService.createBooking(
+          productId: 'p-avail-1',
+          customerName: 'Contoh Pembeli Z',
+          customerPhone: '080000000025',
+          source: BookingSource.whatsapp,
+          bookingDate: date,
+        );
 
-      expect(await safeBookingService.getBookings(), isEmpty);
-    });
+        final codes = {b1.bookingCode, b2.bookingCode, b3.bookingCode};
+        expect(codes.length, 3);
+        expect(b1.bookingCode, 'BK-20261212-001');
+        expect(b2.bookingCode, 'BK-20261212-002');
+        expect(b3.bookingCode, 'BK-20261212-003');
+      },
+    );
+
+    test(
+      'Booking tidak tersimpan apabila pembaruan status produk gagal',
+      () async {
+        final failingProductService = _FailingUpdateProductService(
+          initialProducts: [
+            _TestBookingFixtures.makeProduct(
+              id: 'p-fail',
+              code: 'TF-FAIL-01',
+              status: ProductStatus.available,
+            ),
+          ],
+        );
+        final safeBookingService = LocalBookingService(
+          productService: failingProductService,
+          storage: LocalBookingStorage(initialBookings: const []),
+          simulatedDelay: Duration.zero,
+        );
+
+        await expectLater(
+          () => safeBookingService.createBooking(
+            productId: 'p-fail',
+            customerName: 'Contoh Pembeli Fail',
+            customerPhone: '080000000026',
+            source: BookingSource.tiktokLive,
+          ),
+          throwsA(isA<BookingException>()),
+        );
+
+        expect(await safeBookingService.getBookings(), isEmpty);
+      },
+    );
   });
 }

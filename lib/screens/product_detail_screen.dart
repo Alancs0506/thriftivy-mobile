@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/product.dart';
 import '../models/user_role.dart';
 import '../services/product_service.dart';
@@ -297,9 +298,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           _buildInfoRow('Tanggal Input', _formatDate(_product.createdAt)),
           _buildInfoRow(
             'Penyimpanan',
-            widget.productService.isLocalStorage
-                ? 'Lokal Sementara'
-                : 'Server',
+            widget.productService.isLocalStorage ? 'Lokal Sementara' : 'Server',
             isLast: true,
           ),
         ],
@@ -318,10 +317,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 132,
-            child: Text(label, style: AppStyles.bodySmall),
-          ),
+          SizedBox(width: 132, child: Text(label, style: AppStyles.bodySmall)),
           Expanded(
             child: Text(
               value,

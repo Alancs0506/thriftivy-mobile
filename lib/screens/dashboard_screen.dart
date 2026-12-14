@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/dashboard_summary.dart';
 import '../models/user_role.dart';
 import '../routes/app_routes.dart';
@@ -51,9 +52,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) return;
       final counts = widget.productService.calculateCounts(products);
       setState(() {
-        _overview = _dashboardService.getInitialOverview(
-          productCounts: counts,
-        );
+        _overview = _dashboardService.getInitialOverview(productCounts: counts);
       });
     } catch (_) {
       // Pertahankan ringkasan awal jika sinkronisasi lokal gagal.
@@ -81,17 +80,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     if (replaceRoute) {
-      await Navigator.of(context).pushReplacementNamed(
-        AppRoutes.products,
-        arguments: widget.currentUser,
-      );
+      await Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.products, arguments: widget.currentUser);
       return;
     }
 
-    await Navigator.of(context).pushNamed(
-      AppRoutes.products,
-      arguments: widget.currentUser,
-    );
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.products, arguments: widget.currentUser);
     await _syncProductSummary();
   }
 
@@ -101,17 +97,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     if (replaceRoute) {
-      await Navigator.of(context).pushReplacementNamed(
-        AppRoutes.bookings,
-        arguments: widget.currentUser,
-      );
+      await Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.bookings, arguments: widget.currentUser);
       return;
     }
 
-    await Navigator.of(context).pushNamed(
-      AppRoutes.bookings,
-      arguments: widget.currentUser,
-    );
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.bookings, arguments: widget.currentUser);
     await _syncProductSummary();
   }
 
@@ -121,17 +114,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
     if (replaceRoute) {
-      await Navigator.of(context).pushReplacementNamed(
-        AppRoutes.orders,
-        arguments: widget.currentUser,
-      );
+      await Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.orders, arguments: widget.currentUser);
       return;
     }
 
-    await Navigator.of(context).pushNamed(
-      AppRoutes.orders,
-      arguments: widget.currentUser,
-    );
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.orders, arguments: widget.currentUser);
     await _syncProductSummary();
   }
 
@@ -155,6 +145,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       return;
     }
+
+    if (module.targetMenuId == AppMenuId.salesReports) {
+      Navigator.of(context)
+          .pushNamed(AppRoutes.salesReports, arguments: widget.currentUser);
+      return;
+    }
+
     _showSnackBar(
       'Modul ${module.title} belum tersedia (${module.stageLabel}) dan akan dikembangkan pada tahap berikutnya.',
     );
@@ -190,8 +187,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return;
     }
 
+    final fallbackRoute = AppRoutes.routeForMenu(menu.id);
+    if (fallbackRoute != null) {
+      Navigator.of(context)
+          .pushReplacementNamed(fallbackRoute, arguments: widget.currentUser);
+      return;
+    }
+
     _showSnackBar(
-      'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
+      'Menu ${menu.title} belum tersedia untuk akses ${widget.currentUser.role.displayName}.',
     );
   }
 
@@ -199,10 +203,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Navigator.of(context).pop();
     await widget.authService.logout();
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRoutes.login,
-      (route) => false,
-    );
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
   @override
@@ -244,8 +246,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       if (_overview.isUsingPlaceholderData) ...[
                         const PlaceholderNoticeBanner(
                           title: 'Penyimpanan Lokal & Data Contoh',
-                          message:
-                              'Data produk menggunakan penyimpanan lokal sementara, sedangkan angka penjualan masih data contoh dan belum terhubung ke REST API atau PostgreSQL.',
+                          message: 'Data produk menggunakan penyimpanan lokal sementara, sedangkan angka penjualan masih data contoh dan belum terhubung ke REST API atau PostgreSQL.',
                         ),
                         const SizedBox(height: AppConstants.sectionSpacing),
                       ],
@@ -316,10 +317,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             key: const Key('dashboard_menu_button'),
             tooltip: 'Buka menu navigasi',
             onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            icon: const Icon(
-              Icons.menu_rounded,
-              color: AppColors.darkBrown,
-            ),
+            icon: const Icon(Icons.menu_rounded, color: AppColors.darkBrown),
           ),
         ),
         const SizedBox(width: 12),
@@ -329,14 +327,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                AppConstants.appName,
-                style: AppStyles.headlineLarge,
-              ),
-              Text(
-                AppConstants.appTagline,
-                style: AppStyles.bodySmall,
-              ),
+              Text(AppConstants.appName, style: AppStyles.headlineLarge),
+              Text(AppConstants.appTagline, style: AppStyles.bodySmall),
             ],
           ),
         ),
@@ -379,9 +371,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 6),
           Text(
             _overview.greetingSubtitle,
-            style: AppStyles.bodyMedium.copyWith(
-              color: AppColors.brownMuted,
-            ),
+            style: AppStyles.bodyMedium.copyWith(color: AppColors.brownMuted),
           ),
           const SizedBox(height: 14),
           Container(

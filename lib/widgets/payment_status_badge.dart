@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/order.dart';
 import '../theme/app_styles.dart';
 
@@ -6,10 +7,7 @@ import '../theme/app_styles.dart';
 class PaymentStatusBadge extends StatelessWidget {
   final PaymentStatus status;
 
-  const PaymentStatusBadge({
-    super.key,
-    required this.status,
-  });
+  const PaymentStatusBadge({super.key, required this.status});
 
   IconData get _icon {
     switch (status) {

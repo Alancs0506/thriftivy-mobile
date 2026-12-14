@@ -16,12 +16,7 @@ class OrderCard extends StatelessWidget {
   final Product? product;
   final VoidCallback? onTap;
 
-  const OrderCard({
-    super.key,
-    required this.order,
-    this.product,
-    this.onTap,
-  });
+  const OrderCard({super.key, required this.order, this.product, this.onTap});
 
   String _formatDate(DateTime date) {
     final day = date.day.toString().padLeft(2, '0');

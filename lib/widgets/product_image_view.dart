@@ -1,6 +1,8 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 
@@ -86,8 +88,8 @@ class ProductImageView extends StatelessWidget {
               isError
                   ? Icons.broken_image_outlined
                   : (isPants
-                      ? Icons.straighten_rounded
-                      : Icons.checkroom_rounded),
+                        ? Icons.straighten_rounded
+                        : Icons.checkroom_rounded),
               color: AppColors.coralRed,
               size: placeholderIconSize,
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
@@ -11,10 +12,7 @@ import '../widgets/thriftivy_logo.dart';
 class LoginScreen extends StatefulWidget {
   final AuthService authService;
 
-  const LoginScreen({
-    super.key,
-    required this.authService,
-  });
+  const LoginScreen({super.key, required this.authService});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -88,10 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(
-        AppRoutes.dashboard,
-        arguments: user,
-      );
+      Navigator.of(context)
+          .pushReplacementNamed(AppRoutes.dashboard, arguments: user);
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -183,9 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           child: Text(
             AppConstants.partnerName,
-            style: AppStyles.labelBadge.copyWith(
-              color: AppColors.coralRedDark,
-            ),
+            style: AppStyles.labelBadge.copyWith(color: AppColors.coralRedDark),
           ),
         ),
       ],
@@ -201,10 +195,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Masuk ke Akun Internal',
-              style: AppStyles.titleLarge,
-            ),
+            const Text('Masuk ke Akun Internal', style: AppStyles.titleLarge),
             const SizedBox(height: 4),
             const Text(
               'Gunakan akun Owner atau Admin untuk mengelola operasional Thriftivy.',

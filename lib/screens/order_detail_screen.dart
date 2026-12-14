@@ -836,7 +836,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           OutlinedButton.icon(
             key: const Key('order_detail_cancel_order_button'),
             onPressed: _isProcessing ? null : _handleCancelOrder,
-            icon: const Icon(Icons.cancel_outlined, color: AppColors.coralRedDark),
+            icon: const Icon(
+              Icons.cancel_outlined,
+              color: AppColors.coralRedDark,
+            ),
             label: const Text('Batalkan Order'),
             style: AppStyles.secondaryButtonStyle().copyWith(
               foregroundColor: const WidgetStatePropertyAll(

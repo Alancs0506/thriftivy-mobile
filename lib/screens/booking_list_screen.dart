@@ -226,8 +226,15 @@ class _BookingListScreenState extends State<BookingListScreen> {
       return;
     }
 
+    final fallbackRoute = AppRoutes.routeForMenu(menu.id);
+    if (fallbackRoute != null) {
+      Navigator.of(context)
+          .pushReplacementNamed(fallbackRoute, arguments: widget.currentUser);
+      return;
+    }
+
     _showSnackBar(
-      'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
+      'Menu ${menu.title} belum tersedia untuk akses ${widget.currentUser.role.displayName}.',
     );
   }
 

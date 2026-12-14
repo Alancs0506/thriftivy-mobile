@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/dashboard_summary.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
@@ -65,9 +66,7 @@ class StockStatusCard extends StatelessWidget {
                       : 1;
                   return Expanded(
                     flex: flexValue,
-                    child: Container(
-                      color: item.color,
-                    ),
+                    child: Container(color: item.color),
                   );
                 }).toList(),
               ),

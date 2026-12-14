@@ -205,8 +205,15 @@ class _OrderListScreenState extends State<OrderListScreen> {
       return;
     }
 
+    final fallbackRoute = AppRoutes.routeForMenu(menu.id);
+    if (fallbackRoute != null) {
+      Navigator.of(context)
+          .pushReplacementNamed(fallbackRoute, arguments: widget.currentUser);
+      return;
+    }
+
     _showSnackBar(
-      'Menu ${menu.title} belum dikembangkan (tahap berikutnya) untuk akses ${widget.currentUser.role.displayName}.',
+      'Menu ${menu.title} belum tersedia untuk akses ${widget.currentUser.role.displayName}.',
     );
   }
 
@@ -214,9 +221,8 @@ class _OrderListScreenState extends State<OrderListScreen> {
     Navigator.of(context).pop();
     await widget.authService.logout();
     if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
+    Navigator.of(context)
+        .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
   int _countByStatus(OrderStatus? status) {
@@ -225,9 +231,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
   }
 
   int _countByPaymentStatus(PaymentStatus status) {
-    return _allOrders
-        .where((order) => order.paymentStatus == status)
-        .length;
+    return _allOrders.where((order) => order.paymentStatus == status).length;
   }
 
   @override
@@ -404,8 +408,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                   if (widget.orderService.isLocalStorage) ...[
                     const PlaceholderNoticeBanner(
                       title: 'Data Simulasi Lokal',
-                      message:
-                          'Daftar order ini masih menggunakan data simulasi lokal sementara dan belum terhubung ke REST API maupun PostgreSQL.',
+                      message: 'Daftar order ini masih menggunakan data simulasi lokal sementara dan belum terhubung ke REST API maupun PostgreSQL.',
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -559,7 +562,9 @@ class _OrderListScreenState extends State<OrderListScreen> {
 
   Widget _buildSummaryMiniCard(_OrderSummaryData data) {
     return Container(
-      key: Key('order_summary_${data.label.toLowerCase().replaceAll(' ', '_')}'),
+      key: Key(
+        'order_summary_${data.label.toLowerCase().replaceAll(' ', '_')}',
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: data.bgColor,

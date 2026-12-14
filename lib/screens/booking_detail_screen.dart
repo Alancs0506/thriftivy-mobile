@@ -425,7 +425,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Text('Buat Order dari Booking?', style: AppStyles.titleLarge),
+          title: const Text(
+            'Buat Order dari Booking?',
+            style: AppStyles.titleLarge,
+          ),
           content: Text(
             'Booking ${_booking.bookingCode} atas nama ${_booking.customerName} '
             'akan dikonversi menjadi Order dengan status Pending dan Unpaid.',
@@ -621,7 +624,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       color: AppColors.coralRedDark,
                     ),
                   )
-                : const Icon(Icons.cancel_outlined, color: AppColors.coralRedDark),
+                : const Icon(
+                    Icons.cancel_outlined,
+                    color: AppColors.coralRedDark,
+                  ),
             label: const Text('Batalkan Booking'),
             style: AppStyles.secondaryButtonStyle().copyWith(
               foregroundColor: const WidgetStatePropertyAll(

@@ -1,13 +1,9 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
 /// Status alur hidup booking barang thrift.
-enum BookingStatus {
-  active,
-  expired,
-  cancelled,
-  converted,
-}
+enum BookingStatus { active, expired, cancelled, converted }
 
 /// Ekstensi label, warna, parsing, dan aturan transisi untuk [BookingStatus].
 extension BookingStatusX on BookingStatus {
@@ -80,10 +76,7 @@ extension BookingStatusX on BookingStatus {
 }
 
 /// Sumber masuknya booking pelanggan (tanpa login pelanggan).
-enum BookingSource {
-  tiktokLive,
-  whatsapp,
-}
+enum BookingSource { tiktokLive, whatsapp }
 
 /// Ekstensi label dan parsing untuk [BookingSource].
 extension BookingSourceX on BookingSource {

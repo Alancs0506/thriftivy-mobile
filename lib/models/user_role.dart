@@ -2,10 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Peran pengguna internal pada aplikasi Thriftivy.
 /// Pelanggan tidak login ke aplikasi.
-enum UserRole {
-  owner,
-  admin,
-}
+enum UserRole { owner, admin }
 
 /// Identifier menu aplikasi untuk kontrol hak akses berbasis role.
 enum AppMenuId {
@@ -35,7 +32,7 @@ extension UserRoleX on UserRole {
       case UserRole.owner:
         return 'Akses penuh manajemen toko & laporan keuntungan';
       case UserRole.admin:
-        return 'Akses operasional produk, booking, dan pesanan';
+        return 'Akses operasional produk, booking, pesanan, dan profil toko';
     }
   }
 
@@ -43,6 +40,10 @@ extension UserRoleX on UserRole {
   bool get canViewPurchasePrice => this == UserRole.owner;
   bool get canEditPurchasePrice => this == UserRole.owner;
   bool get canViewProfit => this == UserRole.owner;
+
+  /// Hanya Owner yang boleh mengubah data Profil Toko. Admin boleh melihat
+  /// profil (read-only), tetapi penulisan ditolak di service dan RLS.
+  bool get canManageStoreProfile => this == UserRole.owner;
 
   /// Pembatasan hak akses menu berdasarkan role (bukan sekadar UI).
   bool canAccess(AppMenuId menuId) {
@@ -53,9 +54,12 @@ extension UserRoleX on UserRole {
       case AppMenuId.orders:
       case AppMenuId.customers:
         return true;
+      case AppMenuId.storeSettings:
+        // Profil Toko dapat dilihat Owner & Admin. Pembatasan ubah data
+        // (write) ditegakkan terpisah oleh canManageStoreProfile + RLS.
+        return true;
       case AppMenuId.salesReports:
       case AppMenuId.adminManagement:
-      case AppMenuId.storeSettings:
         return this == UserRole.owner;
     }
   }
@@ -149,6 +153,7 @@ class AppMenuConfig {
       title: 'Pelanggan',
       subtitle: 'Data pelanggan operasional',
       icon: Icons.people_outline_rounded,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.salesReports,
@@ -156,6 +161,7 @@ class AppMenuConfig {
       subtitle: 'Rekap omzet, brand, dan kategori',
       icon: Icons.bar_chart_rounded,
       ownerOnly: true,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.adminManagement,
@@ -163,40 +169,50 @@ class AppMenuConfig {
       subtitle: 'Kelola akun Admin internal',
       icon: Icons.manage_accounts_rounded,
       ownerOnly: true,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.storeSettings,
       title: 'Profil Toko & Pengaturan',
-      subtitle: 'Pengaturan identitas toko Thriftivy',
+      subtitle: 'Identitas dan kontak toko Thriftivy',
       icon: Icons.storefront_rounded,
-      ownerOnly: true,
+      // Dapat dilihat Admin (read-only); ubah data tetap Owner (RLS + service).
+      ownerOnly: false,
+      isImplemented: true,
     ),
   ];
 
   /// Mengembalikan daftar menu yang diizinkan untuk [role] tertentu.
   static List<AppMenuItem> menusForRole(UserRole role) {
-    return _allMenus
-        .where((menu) => role.canAccess(menu.id))
-        .map((menu) {
-          if (menu.id == AppMenuId.dashboard && role == UserRole.admin) {
-            return const AppMenuItem(
-              id: AppMenuId.dashboard,
-              title: 'Dashboard Operasional',
-              subtitle: 'Ringkasan harian operasional',
-              icon: Icons.dashboard_rounded,
-              isImplemented: true,
-            );
-          }
-          if (menu.id == AppMenuId.customers && role == UserRole.admin) {
-            return const AppMenuItem(
-              id: AppMenuId.customers,
-              title: 'Pelanggan Operasional',
-              subtitle: 'Kontak pelanggan untuk booking & order',
-              icon: Icons.people_outline_rounded,
-            );
-          }
-          return menu;
-        })
-        .toList();
+    return _allMenus.where((menu) => role.canAccess(menu.id)).map((menu) {
+      if (menu.id == AppMenuId.dashboard && role == UserRole.admin) {
+        return const AppMenuItem(
+          id: AppMenuId.dashboard,
+          title: 'Dashboard Operasional',
+          subtitle: 'Ringkasan harian operasional',
+          icon: Icons.dashboard_rounded,
+          isImplemented: true,
+        );
+      }
+      if (menu.id == AppMenuId.customers && role == UserRole.admin) {
+        return const AppMenuItem(
+          id: AppMenuId.customers,
+          title: 'Pelanggan Operasional',
+          subtitle: 'Kontak pelanggan untuk booking & order',
+          icon: Icons.people_outline_rounded,
+          isImplemented: true,
+        );
+      }
+      if (menu.id == AppMenuId.storeSettings && role == UserRole.admin) {
+        return const AppMenuItem(
+          id: AppMenuId.storeSettings,
+          title: 'Profil Toko',
+          subtitle: 'Lihat informasi identitas toko',
+          icon: Icons.storefront_rounded,
+          isImplemented: true,
+        );
+      }
+      return menu;
+    }).toList();
   }
 }

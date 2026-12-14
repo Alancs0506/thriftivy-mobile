@@ -1,24 +1,29 @@
 import 'package:flutter/material.dart';
 
 import '../models/booking.dart';
+import '../models/order.dart';
 import '../models/product.dart';
 import '../models/user_role.dart';
 import '../services/booking_service.dart';
+import '../services/order_service.dart';
 import '../services/product_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
 import '../widgets/booking_status_badge.dart';
 import '../widgets/product_image_view.dart';
+import 'order_detail_screen.dart';
 
 /// Halaman detail satu data booking beserta informasi produk dan pelanggan.
-/// Menyediakan pembatalan booking sesuai aturan status pada [BookingService].
+/// Menyediakan pembatalan booking sesuai aturan status pada [BookingService]
+/// serta konversi booking valid menjadi Order melalui [OrderService].
 class BookingDetailScreen extends StatefulWidget {
   final AuthUser currentUser;
   final Booking booking;
   final Product? product;
   final BookingService bookingService;
   final ProductService productService;
+  final OrderService? orderService;
 
   const BookingDetailScreen({
     super.key,
@@ -27,6 +32,7 @@ class BookingDetailScreen extends StatefulWidget {
     this.product,
     required this.bookingService,
     required this.productService,
+    this.orderService,
   });
 
   @override
@@ -35,16 +41,64 @@ class BookingDetailScreen extends StatefulWidget {
 
 class _BookingDetailScreenState extends State<BookingDetailScreen> {
   late Booking _booking;
+  Order? _relatedOrder;
   bool _hasChanges = false;
   bool _isCancelling = false;
+  bool _isConverting = false;
 
   @override
   void initState() {
     super.initState();
     _booking = widget.booking;
+    _loadRelatedOrder();
+  }
+
+  Future<void> _loadRelatedOrder() async {
+    final orderService = widget.orderService;
+    if (orderService == null) return;
+
+    try {
+      final order = await orderService.getOrderByBookingId(_booking.id);
+      if (!mounted) return;
+      setState(() {
+        _relatedOrder = order;
+      });
+    } catch (_) {
+      // Data order tambahan tidak wajib untuk menampilkan detail booking.
+    }
+  }
+
+  Future<void> _refreshBooking() async {
+    try {
+      final updated = await widget.bookingService.getBookingById(_booking.id);
+      if (!mounted || updated == null) return;
+      setState(() {
+        _booking = updated;
+      });
+    } catch (_) {
+      // Pertahankan data booking terakhir bila penyegaran gagal.
+    }
   }
 
   bool get _canCancel => _booking.status == BookingStatus.active;
+
+  bool get _canConvert =>
+      widget.orderService != null &&
+      _booking.status == BookingStatus.active &&
+      _relatedOrder == null;
+
+  String get _convertBlockedMessage {
+    switch (_booking.status) {
+      case BookingStatus.converted:
+        return 'Booking ini sudah dikonversi menjadi Order dan tidak dapat dikonversi ulang.';
+      case BookingStatus.cancelled:
+        return 'Booking yang sudah dibatalkan tidak dapat dikonversi menjadi Order.';
+      case BookingStatus.expired:
+        return 'Booking yang sudah kedaluwarsa tidak dapat dikonversi menjadi Order.';
+      case BookingStatus.active:
+        return '';
+    }
+  }
 
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context)
@@ -356,56 +410,229 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     );
   }
 
-  Widget _buildActionSection() {
-    if (!_canCancel) {
-      return Container(
-        key: const Key('booking_detail_cancel_blocked'),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.cream,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.peach),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.coralRedDark,
-              size: 20,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                _cancelBlockedMessage,
-                style: AppStyles.bodySmall.copyWith(color: AppColors.darkBrown),
+  Future<void> _handleCreateOrder() async {
+    final orderService = widget.orderService;
+    if (orderService == null) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          key: const Key('create_order_dialog'),
+          backgroundColor: AppColors.offWhite,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Text('Buat Order dari Booking?', style: AppStyles.titleLarge),
+          content: Text(
+            'Booking ${_booking.bookingCode} atas nama ${_booking.customerName} '
+            'akan dikonversi menjadi Order dengan status Pending dan Unpaid.',
+            style: AppStyles.bodyMedium,
+          ),
+          actions: [
+            TextButton(
+              key: const Key('create_order_cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(
+                'Batal',
+                style: TextStyle(color: AppColors.brownMuted),
               ),
+            ),
+            ElevatedButton(
+              key: const Key('create_order_accept'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: AppStyles.primaryButtonStyle(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+              ),
+              child: const Text('Ya, Buat Order'),
             ),
           ],
-        ),
-      );
-    }
+        );
+      },
+    );
 
-    return OutlinedButton.icon(
-      key: const Key('booking_detail_cancel_button'),
-      onPressed: _isCancelling ? null : _handleCancel,
-      icon: _isCancelling
-          ? const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.coralRedDark,
-              ),
-            )
-          : const Icon(Icons.cancel_outlined, color: AppColors.coralRedDark),
-      label: const Text('Batalkan Booking'),
-      style: AppStyles.secondaryButtonStyle().copyWith(
-        foregroundColor: const WidgetStatePropertyAll(AppColors.coralRedDark),
-        side: const WidgetStatePropertyAll(
-          BorderSide(color: AppColors.coralRed, width: 1.2),
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _isConverting = true;
+    });
+
+    try {
+      final order = await orderService.createOrderFromBooking(
+        bookingId: _booking.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _hasChanges = true;
+      });
+      await _refreshBooking();
+      await _loadRelatedOrder();
+      if (!mounted) return;
+      _showSnackBar(
+        'Order ${order.orderCode} berhasil dibuat dari booking ${_booking.bookingCode}.',
+      );
+    } on OrderException catch (e) {
+      if (!mounted) return;
+      _showSnackBar(e.message);
+      await _refreshBooking();
+      await _loadRelatedOrder();
+    } catch (_) {
+      if (!mounted) return;
+      _showSnackBar('Gagal membuat order dari booking.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isConverting = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openOrderDetail() async {
+    final orderService = widget.orderService;
+    final order = _relatedOrder;
+    if (orderService == null || order == null) return;
+
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => OrderDetailScreen(
+          currentUser: widget.currentUser,
+          order: order,
+          orderService: orderService,
+          productService: widget.productService,
         ),
       ),
+    );
+
+    if (changed == true && mounted) {
+      _hasChanges = true;
+      await _refreshBooking();
+      await _loadRelatedOrder();
+    }
+  }
+
+  Widget _buildActionSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.orderService != null) ...[
+          if (_canConvert)
+            ElevatedButton.icon(
+              key: const Key('booking_detail_create_order_button'),
+              onPressed: _isConverting ? null : _handleCreateOrder,
+              icon: _isConverting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.pureWhite,
+                      ),
+                    )
+                  : const Icon(Icons.receipt_long_rounded),
+              label: const Text('Buat Order dari Booking'),
+              style: AppStyles.primaryButtonStyle(),
+            )
+          else if (_booking.status != BookingStatus.active)
+            Container(
+              key: const Key('booking_detail_convert_blocked'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.peach),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    color: AppColors.coralRedDark,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _convertBlockedMessage,
+                      style: AppStyles.bodySmall.copyWith(
+                        color: AppColors.darkBrown,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (_relatedOrder != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const Key('booking_detail_view_order_button'),
+              onPressed: _openOrderDetail,
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: Text('Lihat Order ${_relatedOrder!.orderCode}'),
+              style: AppStyles.secondaryButtonStyle(),
+            ),
+          ],
+          const SizedBox(height: 12),
+        ],
+        if (!_canCancel)
+          Container(
+            key: const Key('booking_detail_cancel_blocked'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.cream,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.peach),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.coralRedDark,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _cancelBlockedMessage,
+                    style: AppStyles.bodySmall.copyWith(
+                      color: AppColors.darkBrown,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          OutlinedButton.icon(
+            key: const Key('booking_detail_cancel_button'),
+            onPressed: _isCancelling ? null : _handleCancel,
+            icon: _isCancelling
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.coralRedDark,
+                    ),
+                  )
+                : const Icon(Icons.cancel_outlined, color: AppColors.coralRedDark),
+            label: const Text('Batalkan Booking'),
+            style: AppStyles.secondaryButtonStyle().copyWith(
+              foregroundColor: const WidgetStatePropertyAll(
+                AppColors.coralRedDark,
+              ),
+              side: const WidgetStatePropertyAll(
+                BorderSide(color: AppColors.coralRed, width: 1.2),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

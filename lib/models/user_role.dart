@@ -142,6 +142,7 @@ class AppMenuConfig {
       title: 'Pesanan',
       subtitle: 'Daftar order & konfirmasi bayar',
       icon: Icons.receipt_long_rounded,
+      isImplemented: true,
     ),
     AppMenuItem(
       id: AppMenuId.customers,

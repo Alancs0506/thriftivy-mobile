@@ -36,6 +36,7 @@ abstract class OrderStorage {
   List<Order> readAll();
   Order? findById(String id);
   Order? findByCode(String orderCode);
+  Order? findByBookingId(String bookingId);
   void insert(Order order);
   void replace(Order order);
   void remove(String id);
@@ -111,6 +112,18 @@ class LocalOrderStorage implements OrderStorage {
     if (target.isEmpty) return false;
     return _items.any((item) => item.bookingId == target);
   }
+
+  @override
+  Order? findByBookingId(String bookingId) {
+    final target = bookingId.trim();
+    if (target.isEmpty) return null;
+    for (final order in _items) {
+      if (order.bookingId == target) {
+        return order;
+      }
+    }
+    return null;
+  }
 }
 
 /// Kontrak layanan pengelolaan Order agar UI terpisah dari logika bisnis & penyimpanan.
@@ -122,6 +135,8 @@ abstract class OrderService {
   Future<Order?> getOrderById(String id);
 
   Future<Order?> getOrderByCode(String orderCode);
+
+  Future<Order?> getOrderByBookingId(String bookingId);
 
   Future<List<Order>> getOrdersByCustomerPhone(String customerPhone);
 
@@ -216,6 +231,13 @@ class LocalOrderService implements OrderService {
     await _applyDelay();
     if (orderCode.trim().isEmpty) return null;
     return _storage.findByCode(orderCode);
+  }
+
+  @override
+  Future<Order?> getOrderByBookingId(String bookingId) async {
+    await _applyDelay();
+    if (bookingId.trim().isEmpty) return null;
+    return _storage.findByBookingId(bookingId);
   }
 
   @override
@@ -429,18 +451,62 @@ class LocalOrderService implements OrderService {
       );
     }
 
-    final updatedOrder = existing.copyWith(
+    final product = await _findProductById(existing.productId);
+    if (product == null) {
+      throw const OrderException('Produk terkait order tidak ditemukan.');
+    }
+
+    // Pembayaran dicatat terlebih dahulu; status produk baru diubah setelahnya.
+    final paidOrder = existing.copyWith(
       paymentStatus: newStatus,
       paymentMethod: resolvedMethod,
     );
 
     try {
-      _storage.replace(updatedOrder);
+      _storage.replace(paidOrder);
     } catch (e) {
       throw OrderException('Gagal memperbarui status pembayaran: $e');
     }
 
-    return updatedOrder;
+    if (product.status != ProductStatus.sold) {
+      try {
+        await productService.updateProduct(
+          product.copyWith(status: ProductStatus.sold),
+        );
+      } catch (e) {
+        _rollbackOrder(existing);
+        throw OrderException(
+          'Konfirmasi pembayaran gagal karena status produk tidak dapat diperbarui: $e',
+        );
+      }
+    }
+
+    // Order yang pembayarannya sudah terkonfirmasi dianggap selesai.
+    final completedOrder = paidOrder.copyWith(status: OrderStatus.completed);
+
+    try {
+      _storage.replace(completedOrder);
+    } catch (e) {
+      _rollbackOrder(existing);
+      if (product.status != ProductStatus.sold) {
+        try {
+          await productService.updateProduct(product);
+        } catch (_) {
+          // Status produk gagal dipulihkan; exception utama tetap dilaporkan.
+        }
+      }
+      throw OrderException('Gagal menyelesaikan order setelah pembayaran: $e');
+    }
+
+    return completedOrder;
+  }
+
+  void _rollbackOrder(Order previous) {
+    try {
+      _storage.replace(previous);
+    } catch (_) {
+      // Penyimpanan gagal dipulihkan; exception utama tetap dilaporkan.
+    }
   }
 
   @override

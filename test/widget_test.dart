@@ -674,7 +674,7 @@ void main() {
     );
 
     testWidgets(
-      'Kartu roadmap Produk & Booking membuka halaman masing-masing, sedangkan Pesanan tetap placeholder',
+      'Kartu roadmap Produk, Booking, dan Pesanan membuka halaman masing-masing',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(412, 915);
         tester.view.devicePixelRatio = 1.0;
@@ -728,7 +728,7 @@ void main() {
         await tester.tap(find.byKey(const Key('bookings_back_dashboard_button')));
         await tester.pumpAndSettle();
 
-        // Tap menu Pesanan di Sidebar -> tetap di Dashboard dan tampil status belum dikembangkan
+        // Tap menu Pesanan di Sidebar -> membuka halaman Order Management
         await _scrollAndTap(
           tester,
           find.byKey(const Key('dashboard_menu_button')),
@@ -739,11 +739,16 @@ void main() {
           find.byKey(const Key('drawer_menu_orders')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
+        expect(find.text('Pesanan'), findsOneWidget);
         expect(
           find.textContaining('Menu Pesanan belum dikembangkan'),
-          findsOneWidget,
+          findsNothing,
         );
+
+        // Kembali ke Dashboard dari Order Management
+        await tester.tap(find.byKey(const Key('orders_back_dashboard_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Halo, Owner Thriftivy!'), findsOneWidget);
 
         // Tap kartu roadmap Katalog & Stok Produk -> langsung membuka ProductListScreen
         await _scrollAndTap(

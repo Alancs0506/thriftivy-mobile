@@ -112,10 +112,10 @@ class DashboardService {
           title: 'Pesanan & Pelanggan',
           description:
               'Kelola data pesanan pelanggan internal oleh Owner dan Admin tanpa login pelanggan.',
-          stageLabel: 'Direncanakan',
+          stageLabel: 'Aktif (Lokal)',
           icon: Icons.receipt_long_rounded,
           targetMenuId: AppMenuId.orders,
-          isAvailable: false,
+          isAvailable: true,
         ),
         PlannedModuleItem(
           title: 'Laporan Penjualan',

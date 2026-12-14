@@ -291,7 +291,7 @@ void main() {
       expect(product.status, isNot(ProductStatus.sold));
     });
 
-    test('Produk tetap tidak Sold setelah pembayaran dikonfirmasi', () async {
+    test('Produk berubah menjadi Sold setelah pembayaran dikonfirmasi', () async {
       final booking = await createActiveBooking(productId: 'p-avail-1');
       final order = await orderService.createOrderFromBooking(
         bookingId: booking.id,
@@ -303,7 +303,42 @@ void main() {
       );
 
       final product = await findProduct('p-avail-1');
-      expect(product.status, ProductStatus.booked);
+      expect(product.status, ProductStatus.sold);
+    });
+
+    test('Konfirmasi pembayaran gagal dengan aman bila status produk gagal diperbarui', () async {
+      final booking = await createActiveBooking(productId: 'p-avail-1');
+      final failingProductService = _FailingUpdateProductService(
+        initialProducts: await productService.getProducts(),
+      );
+      final failingOrderService = LocalOrderService(
+        bookingService: bookingService,
+        productService: failingProductService,
+        storage: LocalOrderStorage(initialOrders: const []),
+        simulatedDelay: Duration.zero,
+      );
+      final order = await failingOrderService.createOrderFromBooking(
+        bookingId: booking.id,
+      );
+
+      await expectLater(
+        () => failingOrderService.confirmPayment(
+          orderId: order.id,
+          paymentMethod: PaymentMethod.cash,
+        ),
+        throwsA(isA<OrderException>()),
+      );
+
+      // Pembayaran tidak boleh berstatus Paid bila produk gagal diperbarui.
+      final stored = await failingOrderService.getOrderById(order.id);
+      expect(stored!.paymentStatus, PaymentStatus.unpaid);
+      expect(stored.status, OrderStatus.pending);
+
+      final product = await failingProductService.getProducts();
+      expect(
+        product.firstWhere((item) => item.id == 'p-avail-1').status,
+        ProductStatus.booked,
+      );
     });
 
     test('Kode Order unik untuk beberapa Order pada tanggal yang sama', () async {
@@ -538,7 +573,7 @@ void main() {
 
       expect(paid.paymentStatus, PaymentStatus.paid);
       expect(paid.paymentMethod, PaymentMethod.bankTransfer);
-      expect(paid.status, OrderStatus.pending);
+      expect(paid.status, OrderStatus.completed);
 
       final stored = await orderService.getOrderById(order.id);
       expect(stored!.paymentStatus, PaymentStatus.paid);
@@ -601,12 +636,10 @@ void main() {
         orderId: order.id,
         paymentMethod: PaymentMethod.cash,
       );
-      final completed = await orderService.updateOrderStatus(
-        orderId: order.id,
-        newStatus: OrderStatus.completed,
-      );
 
-      expect(completed.status, OrderStatus.completed);
+      // Konfirmasi pembayaran langsung menyelesaikan Order.
+      final completed = await orderService.getOrderById(order.id);
+      expect(completed!.status, OrderStatus.completed);
       expect(completed.paymentStatus, PaymentStatus.paid);
 
       // Order yang sudah selesai tidak dapat dibatalkan.
@@ -614,6 +647,26 @@ void main() {
         () => orderService.cancelOrder(order.id),
         throwsA(isA<OrderException>()),
       );
+      await expectLater(
+        () => orderService.updateOrderStatus(
+          orderId: order.id,
+          newStatus: OrderStatus.cancelled,
+        ),
+        throwsA(isA<OrderException>()),
+      );
+    });
+
+    test('Order dapat diambil berdasarkan Booking sumbernya', () async {
+      final booking = await createActiveBooking(productId: 'p-avail-1');
+      final order = await orderService.createOrderFromBooking(
+        bookingId: booking.id,
+      );
+
+      final byBooking = await orderService.getOrderByBookingId(booking.id);
+      expect(byBooking, isNotNull);
+      expect(byBooking!.id, order.id);
+      expect(await orderService.getOrderByBookingId('tidak-ada'), isNull);
+      expect(await orderService.getOrderByBookingId('   '), isNull);
     });
 
     test('Order Unpaid dapat dibatalkan dan tidak dapat diubah status pembayarannya', () async {
@@ -732,5 +785,16 @@ class _FailingConvertBookingService extends LocalBookingService {
   @override
   Future<Booking> markBookingAsConverted(String bookingId) async {
     throw const BookingException('Simulasi gagal menandai booking converted');
+  }
+}
+
+/// ProductService tiruan untuk menguji kegagalan pembaruan status produk.
+class _FailingUpdateProductService extends LocalProductService {
+  _FailingUpdateProductService({required super.initialProducts})
+    : super(simulatedDelay: Duration.zero);
+
+  @override
+  Future<Product> updateProduct(Product product, {UserRole? actorRole}) async {
+    throw const ProductException('Simulasi gagal memperbarui produk');
   }
 }

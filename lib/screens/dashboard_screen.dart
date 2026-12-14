@@ -115,6 +115,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _syncProductSummary();
   }
 
+  Future<void> _openOrdersPage({bool replaceRoute = true}) async {
+    if (!widget.currentUser.role.canAccess(AppMenuId.orders)) {
+      _showSnackBar('Akses ditolak untuk menu Pesanan.');
+      return;
+    }
+    if (replaceRoute) {
+      await Navigator.of(context).pushReplacementNamed(
+        AppRoutes.orders,
+        arguments: widget.currentUser,
+      );
+      return;
+    }
+
+    await Navigator.of(context).pushNamed(
+      AppRoutes.orders,
+      arguments: widget.currentUser,
+    );
+    await _syncProductSummary();
+  }
+
   void _handlePlannedModuleTap(PlannedModuleItem module) {
     if (module.isAvailable && module.targetMenuId == AppMenuId.products) {
       _openProductsPage(replaceRoute: false);
@@ -122,6 +142,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     if (module.isAvailable && module.targetMenuId == AppMenuId.bookings) {
       _openBookingsPage(replaceRoute: false);
+      return;
+    }
+    if (module.isAvailable && module.targetMenuId == AppMenuId.orders) {
+      _openOrdersPage(replaceRoute: false);
       return;
     }
     if (module.targetMenuId != null &&
@@ -158,6 +182,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (menu.id == AppMenuId.bookings) {
       _openBookingsPage(replaceRoute: true);
+      return;
+    }
+
+    if (menu.id == AppMenuId.orders) {
+      _openOrdersPage(replaceRoute: true);
       return;
     }
 

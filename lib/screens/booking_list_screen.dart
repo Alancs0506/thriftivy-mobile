@@ -6,6 +6,7 @@ import '../models/user_role.dart';
 import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../services/booking_service.dart';
+import '../services/order_service.dart';
 import '../services/product_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
@@ -23,6 +24,7 @@ class BookingListScreen extends StatefulWidget {
   final AuthService authService;
   final BookingService bookingService;
   final ProductService productService;
+  final OrderService? orderService;
 
   const BookingListScreen({
     super.key,
@@ -30,6 +32,7 @@ class BookingListScreen extends StatefulWidget {
     required this.authService,
     required this.bookingService,
     required this.productService,
+    this.orderService,
   });
 
   @override
@@ -157,6 +160,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
           product: _productsById[booking.productId],
           bookingService: widget.bookingService,
           productService: widget.productService,
+          orderService: widget.orderService,
         ),
       ),
     );
@@ -212,6 +216,13 @@ class _BookingListScreenState extends State<BookingListScreen> {
       Navigator.of(
         context,
       ).pushReplacementNamed(AppRoutes.products, arguments: widget.currentUser);
+      return;
+    }
+
+    if (menu.id == AppMenuId.orders) {
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(AppRoutes.orders, arguments: widget.currentUser);
       return;
     }
 

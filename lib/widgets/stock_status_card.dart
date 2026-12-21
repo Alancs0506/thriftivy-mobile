@@ -35,7 +35,7 @@ class StockStatusCard extends StatelessWidget {
             children: [
               const Expanded(
                 child: Text(
-                  'Distribusi Status Barang Unik',
+                  'Distribusi Status Barang',
                   style: AppStyles.titleMedium,
                 ),
               ),

@@ -204,23 +204,87 @@ void main() {
     );
 
     test(
-      'Admin tidak dapat menghapus permanen maupun mengaktifkan kembali arsip',
+      'Admin dapat menghapus permanen produk baru tanpa relasi transaksi dan mengaktifkan kembali arsip',
       () async {
-        await expectLater(
-          () => productService.deleteProduct(
-            'prod-001',
-            actorRole: UserRole.admin,
-          ),
-          throwsA(isA<ProductException>()),
-        );
-
+        // prod-001 tidak punya booking atau order di seed data
         await productService.archiveProduct(
           'prod-001',
           actorRole: UserRole.admin,
         );
+        final restored = await productService.restoreProduct(
+          'prod-001',
+          actorRole: UserRole.admin,
+        );
+        expect(restored.isArchived, isFalse);
+
+        await productService.deleteProduct(
+          'prod-001',
+          actorRole: UserRole.admin,
+        );
+        final products = await productService.getProducts();
+        expect(products.any((p) => p.id == 'prod-001'), isFalse);
+
+        // Pastikan hak akses harga modal dan keuntungan tetap khusus Owner
+        expect(UserRole.admin.canViewPurchasePrice, isFalse);
+        expect(UserRole.admin.canEditPurchasePrice, isFalse);
+        expect(UserRole.admin.canViewProfit, isFalse);
+      },
+    );
+
+    test(
+      'Admin ditolak menghapus permanen produk yang pernah dibooking (termasuk cancelled)',
+      () async {
+        final booking = await bookingService.createBooking(
+          productId: 'prod-003',
+          customerName: 'Siti',
+          customerPhone: '081234567892',
+          source: BookingSource.whatsapp,
+        );
+        await bookingService.cancelBooking(booking.id);
+
+        final info = await productService.getProductLifecycleInfo(
+          'prod-003',
+          actorRole: UserRole.admin,
+        );
+        expect(info.hasBookings, isTrue);
+        expect(info.canDelete, isFalse);
+        expect(info.deleteBlockReason, contains('Admin tidak dapat menghapus'));
+
         await expectLater(
-          () => productService.restoreProduct(
-            'prod-001',
+          () => productService.deleteProduct(
+            'prod-003',
+            actorRole: UserRole.admin,
+          ),
+          throwsA(isA<ProductException>()),
+        );
+      },
+    );
+
+    test(
+      'Admin ditolak menghapus permanen produk yang pernah masuk order (termasuk cancelled)',
+      () async {
+        final booking = await bookingService.createBooking(
+          productId: 'prod-005',
+          customerName: 'Dina',
+          customerPhone: '081234567893',
+          source: BookingSource.tiktokLive,
+        );
+        final order = await orderService.createOrderFromBooking(
+          bookingId: booking.id,
+        );
+        await orderService.cancelOrder(order.id);
+
+        final info = await productService.getProductLifecycleInfo(
+          'prod-005',
+          actorRole: UserRole.admin,
+        );
+        expect(info.hasOrders, isTrue);
+        expect(info.canDelete, isFalse);
+        expect(info.deleteBlockReason, contains('Admin tidak dapat menghapus'));
+
+        await expectLater(
+          () => productService.deleteProduct(
+            'prod-005',
             actorRole: UserRole.admin,
           ),
           throwsA(isA<ProductException>()),

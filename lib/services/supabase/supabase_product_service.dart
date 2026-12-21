@@ -130,10 +130,10 @@ class SupabaseProductService implements ProductService {
 
   @override
   Future<void> deleteProduct(String productId, {UserRole? actorRole}) async {
-    // Penegakan berlapis: validasi UI/service dan RPC Owner-only di database.
+    // Penegakan berlapis: validasi UI/service dan RPC tervalidasi di database.
     if (actorRole != null && !actorRole.canDeleteProduct) {
       throw const ProductException(
-        'Akses ditolak: hanya Owner yang dapat menghapus produk secara permanen.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat menghapus produk.',
       );
     }
     try {
@@ -174,7 +174,7 @@ class SupabaseProductService implements ProductService {
   }) async {
     if (actorRole != null && !actorRole.canRestoreProduct) {
       throw const ProductException(
-        'Akses ditolak: hanya Owner yang dapat mengaktifkan kembali produk arsip.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat mengaktifkan kembali produk arsip.',
       );
     }
     try {
@@ -247,9 +247,13 @@ class SupabaseProductService implements ProductService {
         }
         return 'Produk sudah memiliki riwayat booking atau transaksi sehingga tidak dapat dihapus permanen. Gunakan fitur Arsipkan Produk.';
       case '42501':
-        if (msg.toLowerCase().contains('akses ditolak') ||
-            msg.toLowerCase().contains('hanya owner') ||
-            msg.toLowerCase().contains('archive_product')) {
+        final lower = msg.toLowerCase();
+        if (lower.contains('akses ditolak') ||
+            lower.contains('hanya owner') ||
+            lower.contains('admin tidak dapat') ||
+            lower.contains('archive_product') ||
+            lower.contains('restore_product') ||
+            lower.contains('delete_product')) {
           return msg;
         }
         return 'Anda tidak memiliki izin untuk operasi ini.';

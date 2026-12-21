@@ -48,50 +48,53 @@ class ProductCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
                             product.productCode,
                             style: AppStyles.labelBadge.copyWith(
                               color: AppColors.coralRedDark,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          alignment: WrapAlignment.end,
-                          children: [
-                            if (product.isArchived)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.cream,
-                                  borderRadius: BorderRadius.circular(
-                                    AppStyles.badgeRadius,
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (product.isArchived)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                  border: Border.all(
-                                    color: AppColors.warmBorder,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.cream,
+                                    borderRadius: BorderRadius.circular(
+                                      AppStyles.badgeRadius,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.warmBorder,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Diarsipkan',
+                                    style: AppStyles.labelBadge.copyWith(
+                                      color: AppColors.brownMuted,
+                                      fontSize: 10,
+                                    ),
                                   ),
                                 ),
-                                child: Text(
-                                  'Diarsipkan',
-                                  style: AppStyles.labelBadge.copyWith(
-                                    color: AppColors.brownMuted,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ),
-                            ProductStatusBadge(status: product.status),
-                          ],
-                        ),
-                      ],
+                              ProductStatusBadge(status: product.status),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(

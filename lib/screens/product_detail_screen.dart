@@ -127,7 +127,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _handleDelete() async {
     if (!widget.currentUser.role.canDeleteProduct) {
       _showSnackBar(
-        'Akses ditolak: hanya Owner yang dapat menghapus produk secara permanen.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat menghapus produk.',
       );
       return;
     }
@@ -359,7 +359,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Future<void> _handleRestore() async {
     if (!widget.currentUser.role.canRestoreProduct) {
       _showSnackBar(
-        'Akses ditolak: hanya Owner yang dapat mengaktifkan kembali produk arsip.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat mengaktifkan kembali produk arsip.',
       );
       return;
     }

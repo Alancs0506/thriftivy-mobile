@@ -767,7 +767,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
 
     return DropdownButtonFormField<T>(
       key: dropdownKey,
-      value: value,
+     initialValue: value,
       isExpanded: true,
       dropdownColor: AppColors.pureWhite,
       borderRadius: BorderRadius.circular(14),

@@ -16,6 +16,17 @@ Future<void> _scrollAndTap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
 }
 
+Future<void> _selectDropdownFilter(
+  WidgetTester tester, {
+  required Key dropdownKey,
+  required Key itemKey,
+}) async {
+  await _scrollAndTap(tester, find.byKey(dropdownKey));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(itemKey).last);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _loginAs(WidgetTester tester, {required String chipKey}) async {
   await _scrollAndTap(tester, find.byKey(Key(chipKey)));
   await tester.enterText(
@@ -362,55 +373,58 @@ void main() {
       await tester.pumpAndSettle();
 
       // Filter status Order
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_filter_pending')),
+        dropdownKey: const Key('order_status_filter_dropdown'),
+        itemKey: const Key('order_filter_pending'),
       );
-      await tester.pumpAndSettle();
       expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
       expect(find.text('ORD-20261212-001'), findsOneWidget);
 
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_filter_completed')),
+        dropdownKey: const Key('order_status_filter_dropdown'),
+        itemKey: const Key('order_filter_completed'),
       );
-      await tester.pumpAndSettle();
       expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
       expect(find.text('ORD-20261211-001'), findsOneWidget);
 
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_filter_cancelled')),
+        dropdownKey: const Key('order_status_filter_dropdown'),
+        itemKey: const Key('order_filter_cancelled'),
       );
-      await tester.pumpAndSettle();
       expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
       expect(find.text('ORD-20261210-001'), findsOneWidget);
 
-      await _scrollAndTap(tester, find.byKey(const Key('order_filter_all')));
-      await tester.pumpAndSettle();
+      await _selectDropdownFilter(
+        tester,
+        dropdownKey: const Key('order_status_filter_dropdown'),
+        itemKey: const Key('order_filter_all'),
+      );
 
       // Filter status pembayaran
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_payment_filter_unpaid')),
+        dropdownKey: const Key('order_payment_filter_dropdown'),
+        itemKey: const Key('order_payment_filter_unpaid'),
       );
-      await tester.pumpAndSettle();
       expect(find.text('Menampilkan 2 dari 3 order'), findsOneWidget);
 
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_payment_filter_paid')),
+        dropdownKey: const Key('order_payment_filter_dropdown'),
+        itemKey: const Key('order_payment_filter_paid'),
       );
-      await tester.pumpAndSettle();
       expect(find.text('Menampilkan 1 dari 3 order'), findsOneWidget);
       expect(find.text('ORD-20261211-001'), findsOneWidget);
 
       // Search dan filter digunakan bersamaan
-      await _scrollAndTap(
+      await _selectDropdownFilter(
         tester,
-        find.byKey(const Key('order_payment_filter_unpaid')),
+        dropdownKey: const Key('order_payment_filter_dropdown'),
+        itemKey: const Key('order_payment_filter_unpaid'),
       );
-      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const Key('order_search_field')),
         'Rina',

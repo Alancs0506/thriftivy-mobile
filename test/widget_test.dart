@@ -489,8 +489,8 @@ void main() {
         expect(find.text('Penyimpanan'), findsNothing);
         expect(find.text('Server'), findsNothing);
         expect(find.text('Lokal Sementara'), findsNothing);
-        // Admin tidak boleh melihat tombol Hapus Permanen
-        expect(find.byKey(const Key('detail_delete_button')), findsNothing);
+        // Admin boleh menghapus permanen produk baru yang belum memiliki riwayat transaksi
+        expect(find.byKey(const Key('detail_delete_button')), findsOneWidget);
         expect(find.byKey(const Key('detail_archive_button')), findsOneWidget);
 
         // Edit Produk (pastikan form menampilkan data sebelumnya & tanpa harga modal)
@@ -533,10 +533,27 @@ void main() {
         await tester.tap(find.byKey(const Key('confirm_archive_accept')));
         await tester.pumpAndSettle();
 
-        // Produk yang diarsipkan hilang dari daftar aktif dan Admin tidak melihat tab Diarsipkan
+        // Admin kini melihat banner arsip dan tombol Aktifkan Kembali
+        expect(find.byKey(const Key('detail_archived_banner')), findsOneWidget);
+        expect(find.byKey(const Key('detail_restore_button')), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Kembali'));
+        await tester.pumpAndSettle();
+
+        // Produk yang diarsipkan hilang dari daftar aktif dan Admin dapat membuka tab Diarsipkan
         expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
         expect(find.text('Kaos Polos Uniqlo Oversize'), findsNothing);
-        expect(find.byKey(const Key('product_tab_archived')), findsNothing);
+        expect(find.byKey(const Key('product_tab_archived')), findsOneWidget);
+
+        await _scrollAndTap(
+          tester,
+          find.byKey(const Key('product_tab_archived')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Kaos Polos Uniqlo Oversize'), findsOneWidget);
       },
     );
 

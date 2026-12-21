@@ -191,15 +191,15 @@ class LocalProductService implements ProductService {
     required ProductTransactionRelations relations,
     UserRole? actorRole,
   }) {
-    final isOwner = actorRole == null || actorRole.canDeleteProduct;
+    final isOwner = actorRole == null || actorRole == UserRole.owner;
+    final canDeleteRole = actorRole == null || actorRole.canDeleteProduct;
     final canRestoreRole = actorRole == null || actorRole.canRestoreProduct;
     final hasTxRelation = relations.hasAnyRelation;
 
     String? deleteReason;
-    if (!isOwner) {
-      deleteReason = 'Hanya Owner yang dapat menghapus produk secara permanen.';
-    } else if (product.isArchived) {
-      deleteReason = 'Produk yang sedang diarsipkan tidak dapat dihapus permanen. Aktifkan kembali terlebih dahulu jika tidak memiliki riwayat transaksi.';
+    if (!canDeleteRole) {
+      deleteReason =
+          'Akses ditolak: hanya Owner atau Admin aktif yang dapat menghapus produk.';
     } else if (product.isArchived) {
       deleteReason =
           'Produk yang sedang diarsipkan tidak dapat dihapus permanen. Aktifkan kembali terlebih dahulu jika tidak memiliki riwayat transaksi.';
@@ -208,7 +208,9 @@ class LocalProductService implements ProductService {
     } else if (relations.hasPendingOrder) {
       deleteReason = 'Produk masih memiliki pesanan yang menunggu pembayaran.';
     } else if (hasTxRelation) {
-      deleteReason = 'Produk sudah memiliki riwayat booking atau transaksi sehingga tidak dapat dihapus permanen. Gunakan fitur Arsipkan Produk.';
+      deleteReason = isOwner
+          ? 'Produk sudah memiliki riwayat booking atau transaksi sehingga tidak dapat dihapus permanen. Gunakan fitur Arsipkan Produk.'
+          : 'Akses ditolak: Admin tidak dapat menghapus produk yang memiliki riwayat booking, order, atau pembayaran. Gunakan fitur Arsipkan Produk agar riwayat tetap tersimpan.';
     } else if (product.status != ProductStatus.available) {
       deleteReason = 'Hanya produk berstatus Available tanpa riwayat transaksi yang dapat dihapus permanen.';
     }
@@ -227,7 +229,7 @@ class LocalProductService implements ProductService {
     String? restoreReason;
     if (!canRestoreRole) {
       restoreReason =
-          'Hanya Owner yang dapat mengaktifkan kembali produk arsip.';
+          'Akses ditolak: hanya Owner atau Admin aktif yang dapat mengaktifkan kembali produk arsip.';
     } else if (!product.isArchived) {
       restoreReason = 'Produk tidak sedang diarsipkan.';
     } else if (relations.hasActiveBooking) {
@@ -357,7 +359,7 @@ class LocalProductService implements ProductService {
     await _applyDelay();
     if (actorRole != null && !actorRole.canDeleteProduct) {
       throw const ProductException(
-        'Akses ditolak: hanya Owner yang dapat menghapus produk secara permanen.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat menghapus produk.',
       );
     }
 
@@ -426,7 +428,7 @@ class LocalProductService implements ProductService {
     await _applyDelay();
     if (actorRole != null && !actorRole.canRestoreProduct) {
       throw const ProductException(
-        'Akses ditolak: hanya Owner yang dapat mengaktifkan kembali produk arsip.',
+        'Akses ditolak: hanya Owner atau Admin aktif yang dapat mengaktifkan kembali produk arsip.',
       );
     }
 

@@ -1,6 +1,6 @@
 # Rancangan Database Final — Thriftivy Mobile (Supabase PostgreSQL)
 
-Dokumen ini adalah sumber kebenaran skema backend yang selaras dengan model Dart di
+Dokumen ini adalah sumber  skema backend yang selaras dengan model Dart di
 `lib/models/` dan service di `lib/services/`. Migration ada di `supabase/migrations/`
 dan dijalankan berurutan `0001` → `0012`.
 

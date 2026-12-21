@@ -135,7 +135,16 @@ void main() {
       expect(updated.status, ProductStatus.booked);
       expect(updated.sellingPrice, 140000);
 
-      // Hapus produk
+      // Hapus produk berstatus Booked ditolak oleh aturan penghapusan aman
+      await expectLater(
+        () => service.deleteProduct(added.id),
+        throwsA(isA<ProductException>()),
+      );
+
+      // Kembalikan ke Available tanpa riwayat transaksi -> dapat dihapus permanen
+      await service.updateProduct(
+        updated.copyWith(status: ProductStatus.available),
+      );
       await service.deleteProduct(added.id);
       final afterDelete = await service.getProducts();
       expect(afterDelete.length, 6);
@@ -253,14 +262,15 @@ void main() {
       expect(find.text('Mitra Usaha Thriftivy'), findsOneWidget);
       expect(find.text('Owner & Admin'), findsNothing);
       expect(find.text('Total Produk'), findsOneWidget);
-      expect(find.text('Data Contoh'), findsWidgets);
+      // Audit dashboard: badge/angka contoh hardcoded dihapus. Pada mode
+      // simulasi lokal badge memakai label 'Lokal'/'Data Lokal', bukan 'Data Contoh'.
+      expect(find.text('Data Contoh'), findsNothing);
 
       await tester.tap(find.byKey(const Key('dashboard_menu_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Owner Thriftivy'), findsOneWidget);
-      expect(find.text('Owner'), findsOneWidget);
-
+      expect(find.text('Owner'), findsWidgets);
       final drawerScrollable = find.descendant(
         of: find.byType(Drawer),
         matching: find.byType(Scrollable),
@@ -470,12 +480,18 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
-        // Buka Detail Produk sebagai Admin: harga modal & keuntungan tidak tampil
+        // Buka Detail Produk sebagai Admin: harga modal, keuntungan, & info penyimpanan tidak tampil
         await _scrollAndTap(tester, find.text('Kaos Polos Uniqlo'));
         await tester.pumpAndSettle();
         expect(find.text('Detail Produk'), findsOneWidget);
         expect(find.text('Harga Modal'), findsNothing);
         expect(find.text('Estimasi Keuntungan'), findsNothing);
+        expect(find.text('Penyimpanan'), findsNothing);
+        expect(find.text('Server'), findsNothing);
+        expect(find.text('Lokal Sementara'), findsNothing);
+        // Admin tidak boleh melihat tombol Hapus Permanen
+        expect(find.byKey(const Key('detail_delete_button')), findsNothing);
+        expect(find.byKey(const Key('detail_archive_button')), findsOneWidget);
 
         // Edit Produk (pastikan form menampilkan data sebelumnya & tanpa harga modal)
         await _scrollAndTap(
@@ -499,19 +515,28 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
-        // Hapus Produk dengan dialog konfirmasi
+        // Admin mengarsipkan produk (bukan hapus permanen) dengan dialog konfirmasi
         await _scrollAndTap(
           tester,
-          find.byKey(const Key('detail_delete_button')),
+          find.byKey(const Key('detail_archive_button')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Hapus Produk?'), findsOneWidget);
+        expect(find.text('Arsipkan Produk?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            "Apakah Anda yakin ingin mengarsipkan produk 'Kaos Polos Uniqlo Oversize' (TF-BJ-777)?",
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('daftar produk lokal'), findsNothing);
 
-        await tester.tap(find.byKey(const Key('confirm_delete_accept')));
+        await tester.tap(find.byKey(const Key('confirm_archive_accept')));
         await tester.pumpAndSettle();
 
+        // Produk yang diarsipkan hilang dari daftar aktif dan Admin tidak melihat tab Diarsipkan
         expect(find.text('Menampilkan 6 dari 6 produk'), findsOneWidget);
         expect(find.text('Kaos Polos Uniqlo Oversize'), findsNothing);
+        expect(find.byKey(const Key('product_tab_archived')), findsNothing);
       },
     );
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
+import 'models/booking.dart';
+import 'models/order.dart';
 import 'routes/app_routes.dart';
 import 'services/admin_service.dart';
 import 'services/auth_service.dart';
@@ -21,6 +23,44 @@ import 'services/supabase/supabase_report_service.dart';
 import 'services/supabase/supabase_store_profile_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/app_constants.dart';
+
+void _attachLocalRelationChecker(
+  ProductService productService,
+  BookingService bookingService,
+  OrderService orderService,
+) {
+  if (productService is! LocalProductService) return;
+  productService.attachRelationChecker((productId) async {
+    final results = await Future.wait([
+      bookingService.getBookings(),
+      orderService.getOrders(),
+    ]);
+    final bookings = (results[0] as List<Booking>).where(
+      (b) => b.productId == productId,
+    );
+    final orders = (results[1] as List<Order>).where(
+      (o) => o.productId == productId,
+    );
+
+    final hasPaidOrder = orders.any(
+      (o) =>
+          o.status == OrderStatus.completed &&
+          o.paymentStatus == PaymentStatus.paid,
+    );
+    return ProductTransactionRelations(
+      hasBookings: bookings.isNotEmpty,
+      hasActiveBooking: bookings.any((b) => b.status == BookingStatus.active),
+      hasOrders: orders.isNotEmpty,
+      hasPendingOrder: orders.any(
+        (o) =>
+            o.status == OrderStatus.pending &&
+            o.paymentStatus == PaymentStatus.unpaid,
+      ),
+      hasPaidOrder: hasPaidOrder,
+      hasPayments: hasPaidOrder,
+    );
+  });
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -151,6 +191,12 @@ class ThriftivyApp extends StatelessWidget {
     final resolvedAdmins = adminService ?? LocalAdminService();
     final resolvedStoreProfile =
         storeProfileService ?? LocalStoreProfileService();
+
+    _attachLocalRelationChecker(
+      resolvedProducts,
+      resolvedBookings,
+      resolvedOrders,
+    );
 
     return ThriftivyApp._internal(
       resolvedAuth,

@@ -1,0 +1,1157 @@
+openapi: 3.0.3
+info:
+  title: Thriftivy Mobile API (Supabase)
+  version: 1.0.0
+  description: >-
+    Dokumentasi API untuk aplikasi manajemen penjualan pakaian thrift
+    (TikTok Live & WhatsApp). Backend adalah Supabase: Data API (PostgREST) di
+    `/rest/v1`, Supabase Auth (GoTrue) di `/auth/v1`, dan fungsi RPC PostgreSQL.
+
+
+    ## Keamanan & peran (Owner / Admin)
+
+    - Setiap permintaan Data API wajib menyertakan header `apikey` berupa
+      **publishable/anon key** (bukan `service_role`). Kunci ini tidak dirahasiakan;
+      keamanan data ditegakkan oleh Row Level Security (RLS).
+    - Setelah login, klien menyertakan `Authorization: Bearer <access_token>`
+      milik pengguna Owner/Admin. Role dan status aktif dibaca dari tabel
+      `profiles` di sisi database — klaim role dari klien tidak pernah dipercaya.
+    - **Admin** dapat mengelola produk, booking, pesanan, dan melihat pelanggan
+      serta profil toko (read-only). Admin **ditolak** RLS/RPC untuk:
+      `product_costs`, `get_order_financials`, `report_sales`,
+      `report_brand_sales`, `report_category_sales`, dan penulisan
+      `store_profile`/`profiles`.
+    - Penulisan transaksi (booking, order, pembayaran, pembatalan) hanya lewat
+      RPC SECURITY DEFINER yang tervalidasi; tidak ada kebijakan INSERT/UPDATE/DELETE
+      REST langsung pada `bookings`, `orders`, `payments`, `stock_histories`.
+    - Tidak ada `service_role key`, password, atau secret yang disimpan di file
+      ini. Masukkan kredensial melalui tombol **Authorize** di Swagger UI.
+
+
+    ## Konvensi PostgREST
+
+    - Filter memakai operator pada parameter kolom, misal
+      `?status=eq.available`, `?id=eq.<uuid>`, `?order_date=gte.2026-12-01`.
+    - `select`, `order`, `limit`, `offset` adalah parameter query yang didukung.
+    - Penulisan (POST/PATCH) memakai header `Content-Type: application/json`;
+      tambahkan `Prefer: return=representation` untuk mengembalikan baris hasil.
+  contact:
+    name: Thriftivy Mobile
+servers:
+  - url: https://{project-ref}.supabase.co
+    description: Project Supabase Thriftivy (samakan dengan SUPABASE_URL saat aplikasi dijalankan).
+    variables:
+      project-ref:
+        default: YOUR_PROJECT_REF
+        description: Ref project Supabase, mis. `abcdefghijkl` dari URL https://abcdefghijkl.supabase.co .
+
+tags:
+  - name: Authentication
+    description: Login/logout Supabase Auth dan profil pengguna internal (`profiles`).
+  - name: Products
+    description: Katalog produk, harga modal (Owner-only), dan view stok.
+  - name: Customers
+    description: Data pelanggan (saat ini baca saja; pelanggan diturunkan dari transaksi).
+  - name: Bookings
+    description: Booking TikTok Live/WhatsApp. Baca via REST; tulis via RPC.
+  - name: Orders
+    description: Pesanan hasil konversi booking. Baca via REST; tulis via RPC.
+  - name: Payments
+    description: Pembayaran. Baca via REST; satu pembayaran per order via RPC konfirmasi.
+  - name: Stock Histories
+    description: Audit perubahan status stok (diisi trigger; baca saja).
+  - name: Store Profile
+    description: Identitas toko (satu baris id=1). Baca Owner+Admin; tulis Owner.
+  - name: Sales Reports
+    description: Laporan keuangan Owner-only (omzet, modal, laba, per brand/kategori).
+
+security:
+  - apikey: []
+    bearerAuth: []
+
+paths:
+  # ============================ AUTHENTICATION ============================
+  /auth/v1/token:
+    post:
+      tags: [Authentication]
+      summary: Login dengan email & password (grant_type=password)
+      description: >-
+        Menukarkan kredensial dengan access_token JWT. Endpoint ini milik
+        Supabase Auth (GoTrue). Tidak memerlukan Bearer sebelumnya; cukup
+        header `apikey`. Gunakan `access_token` pada tombol **Authorize →
+        bearerAuth** (tanpa menulis `Bearer ` di dalam isian).
+      security:
+        - apikey: []
+      parameters:
+        - name: grant_type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [password]
+          example: password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: owner@thriftivy.local }
+                password: { type: string, format: password, description: Tidak disimpan di spesifikasi; masukkan saat Try it out. }
+            example:
+              email: owner@thriftivy.local
+              password: string
+      responses:
+        '200':
+          description: Login berhasil; kembalikan sesi dan token.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token: { type: string, description: JWT untuk header Bearer. }
+                  token_type: { type: string, example: bearer }
+                  expires_in: { type: integer, example: 3600 }
+                  refresh_token: { type: string }
+                  user:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      email: { type: string, format: email }
+              example:
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.<...>
+                token_type: bearer
+                expires_in: 3600
+                refresh_token: '<refresh-token>'
+                user:
+                  id: 00000000-0000-0000-0000-000000000001
+                  email: owner@thriftivy.local
+        '400':
+          description: Kredensial tidak valid / email atau password salah.
+        '401':
+          description: Akun nonaktif atau tidak terautentikasi.
+
+  /auth/v1/logout:
+    post:
+      tags: [Authentication]
+      summary: Logout / akhiri sesi
+      description: Menandatangani pengguna keluar dari Supabase Auth. Memerlukan Bearer token.
+      responses:
+        '204': { description: Logout berhasil (tanpa isi). }
+        '401': { description: Token tidak valid atau sudah kedaluwarsa. }
+
+  /rest/v1/profiles:
+    get:
+      tags: [Authentication]
+      summary: Daftar profil pengguna internal
+      description: >-
+        RLS `profiles_select`: pengguna hanya dapat membaca barisnya sendiri
+        (`id = auth.uid()`), kecuali Owner yang dapat membaca semua profil.
+        Admin tidak dapat membaca daftar akun lain.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: id, in: query, description: 'Filter PostgREST, contoh: eq.<uuid>.', schema: { type: string } }
+        - { name: role, in: query, description: 'Filter peran, contoh: eq.admin.', schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: created_at.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Daftar profil.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Profile' }
+              example:
+                - id: 11111111-1111-1111-1111-111111111111
+                  name: Admin Thriftivy
+                  email: admin@thriftivy.local
+                  role: admin
+                  is_active: true
+                  avatar_initials: AD
+                  created_at: '2026-12-10T09:00:00+00:00'
+                  updated_at: '2026-12-10T09:00:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+    patch:
+      tags: [Authentication]
+      summary: Perbarui profil / status akun (Owner saja)
+      description: >-
+        RLS `profiles_update_owner` hanya mengizinkan Owner. Dipakai untuk
+        mengaktifkan/menonaktifkan akun Admin (`is_active`) dan mengelola profil.
+        Admin yang memanggil ini ditolak dengan `42501`/403. Tidak ada endpoint
+        POST/DELETE: profil dibuat otomatis oleh trigger `handle_new_user`, dan
+        akun dinonaktifkan (bukan dihapus).
+      parameters:
+        - { name: id, in: query, required: true, description: 'Filter PostgREST, wajib: eq.<uuid>.', schema: { type: string } }
+        - { name: Prefer, in: header, schema: { type: string, example: return=representation } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                role: { type: string, enum: [owner, admin] }
+                is_active: { type: boolean }
+                avatar_initials: { type: string, nullable: true }
+            example:
+              is_active: false
+      responses:
+        '200':
+          description: Profil diperbarui.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Bukan Owner (RLS menolak). }
+
+  # ============================== PRODUCTS ================================
+  /rest/v1/products:
+    get:
+      tags: [Products]
+      summary: Daftar produk / katalog stok
+      description: >-
+        RLS `products_all` mengizinkan SELECT untuk internal aktif (Owner & Admin).
+        Harga modal TIDAK ada di tabel ini; lihat `/product_costs` (Owner-only)
+        atau view `/v_products_with_cost`.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: product_code, in: query, description: 'eq.TF-BJ-001', schema: { type: string } }
+        - { name: status, in: query, description: 'eq.available | eq.booked | eq.sold', schema: { type: string } }
+        - { name: brand, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: created_at.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: offset, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Daftar produk.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Product' }
+              example:
+                - id: 22222222-2222-2222-2222-222222222222
+                  product_code: TF-CL-002
+                  product_name: Work Pants 874 Dickies
+                  brand: Dickies
+                  category: Celana
+                  size: '32'
+                  color: Khaki
+                  condition: 9/10 - Bagus
+                  description: Celana kerja Dickies 874.
+                  selling_price: 185000
+                  image_path: null
+                  status: booked
+                  created_by: 11111111-1111-1111-1111-111111111111
+                  created_at: '2026-12-10T14:15:00+00:00'
+                  updated_at: '2026-12-10T14:15:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+    post:
+      tags: [Products]
+      summary: Tambah produk (Owner & Admin)
+      description: >-
+        RLS `products_all` mengizinkan INSERT untuk internal aktif. Harga modal
+        tidak dikirim ke tabel ini; untuk Owner, modal ditulis ke `product_costs`.
+      parameters:
+        - { name: Prefer, in: header, schema: { type: string, example: return=representation } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductWrite' }
+            example:
+              product_code: TF-BJ-777
+              product_name: Kaos Polos Uniqlo
+              brand: Uniqlo
+              category: Baju
+              size: L
+              color: Putih
+              condition: 9/10
+              description: Bahan katun adem.
+              selling_price: 85000
+              status: available
+      responses:
+        '201':
+          description: Produk dibuat.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Profil tidak aktif / ditolak RLS. }
+        '409': { description: Kode produk duplikat (23505). }
+    patch:
+      tags: [Products]
+      summary: Perbarui produk (Owner & Admin)
+      description: >-
+        PostgREST PATCH memerlukan filter pada query, contoh
+        `?id=eq.<uuid>`. Admin tidak dapat mengubah harga modal (kolom modal
+        berada di `product_costs` yang ditolak RLS untuk Admin).
+      parameters:
+        - { name: id, in: query, required: true, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: Prefer, in: header, schema: { type: string, example: return=representation } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductWrite' }
+            example:
+              selling_price: 125000
+              status: available
+      responses:
+        '200':
+          description: Produk diperbarui.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Ditolak RLS. }
+        '404': { description: Produk tidak ditemukan. }
+    delete:
+      tags: [Products]
+      summary: Hapus produk (Owner & Admin)
+      description: >-
+        PostgREST DELETE memerlukan filter `?id=eq.<uuid>`. Produk yang sudah
+        berelasi dengan transaksi dibatasi oleh FK `ON DELETE RESTRICT`;
+        sebaiknya gunakan perubahan status, bukan hapus, untuk data historis.
+      parameters:
+        - { name: id, in: query, required: true, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: Prefer, in: header, schema: { type: string, example: return=representation } }
+      responses:
+        '204': { description: Produk dihapus. }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Ditolak RLS. }
+        '409': { description: Masih berelasi dengan booking/order (23503/23505). }
+
+  /rest/v1/product_costs:
+    get:
+      tags: [Products]
+      summary: Harga modal produk (Owner-only)
+      description: >-
+        RLS `product_costs_owner_all`: hanya Owner yang dapat membaca baris ini.
+        Admin ditolak pada tingkat database (bukan sekadar UI); permintaan Admin
+        mengembalikan array kosong atau error izin. Jangan ambil modal dari
+        kolom `products` — kolom itu memang tidak ada.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: product_id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+      responses:
+        '200':
+          description: Daftar modal (Owner).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProductCost' }
+              example:
+                - product_id: 22222222-2222-2222-2222-222222222222
+                  purchase_price: 95000
+                  updated_by: 00000000-0000-0000-0000-000000000001
+                  created_at: '2026-12-10T14:20:00+00:00'
+                  updated_at: '2026-12-10T14:20:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Admin ditolak RLS. }
+    post:
+      tags: [Products]
+      summary: Upsert harga modal (Owner-only)
+      description: >-
+        Dipakai aplikasi dengan `Prefer: resolution=merge-duplicates`
+        (onConflict `product_id`). Hanya Owner; Admin ditolak RLS.
+      parameters:
+        - { name: Prefer, in: header, schema: { type: string, example: 'resolution=merge-duplicates,return=representation' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductCost' }
+            example:
+              product_id: 22222222-2222-2222-2222-222222222222
+              purchase_price: 95000
+      responses:
+        '200': { description: Modal tersimpan (upsert). }
+        '201': { description: Modal dibuat. }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Bukan Owner. }
+
+  /rest/v1/v_product_stock_summary:
+    get:
+      tags: [Products]
+      summary: View ringkasan jumlah produk per status
+      description: View `security_invoker`; RLS pemanggil tetap berlaku.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+      responses:
+        '200':
+          description: Ringkasan stok.
+          content:
+            application/json:
+              example:
+                - { status: available, product_count: 16 }
+                - { status: booked, product_count: 5 }
+                - { status: sold, product_count: 3 }
+
+  /rest/v1/v_products_with_cost:
+    get:
+      tags: [Products]
+      summary: View produk + harga modal
+      description: >-
+        `products.*` ditambah `purchase_price`. Untuk Admin, RLS
+        `product_costs` memfilter baris modal sehingga `purchase_price` bernilai
+        null; Owner melihat nilai modal. Bukan pengganti RLS.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Produk dengan kolom modal (null untuk Admin).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ProductWithCost' }
+
+  # ============================== CUSTOMERS ===============================
+  /rest/v1/customers:
+    get:
+      tags: [Customers]
+      summary: Daftar pelanggan
+      description: >-
+        RLS `customers_select` mengizinkan SELECT untuk internal aktif
+        (Owner & Admin). Pada tahap ini hanya ada kebijakan baca (GRANT SELECT);
+        tidak ada endpoint POST/PATCH/DELETE REST maupun RPC pembuatan
+        pelanggan. Pelanggan pada aplikasi diturunkan dari snapshot
+        `customer_name`/`customer_phone` pada booking dan order, dan tabel
+        `customers` diperkaya bila barisnya tersedia.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: whatsapp_number, in: query, schema: { type: string } }
+        - { name: is_active, in: query, schema: { type: boolean } }
+        - { name: order, in: query, schema: { type: string, example: created_at.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Daftar pelanggan.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Customer' }
+              example:
+                - id: 33333333-3333-3333-3333-333333333333
+                  name: Dewi Lestari
+                  whatsapp_number: '081234567804'
+                  tiktok_username: null
+                  address_note: null
+                  is_active: true
+                  created_by: 00000000-0000-0000-0000-000000000001
+                  created_at: '2026-12-12T11:00:00+00:00'
+                  updated_at: '2026-12-12T11:00:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+
+  # =============================== BOOKINGS ===============================
+  /rest/v1/bookings:
+    get:
+      tags: [Bookings]
+      summary: Daftar booking
+      description: >-
+        RLS `bookings_select`: SELECT untuk internal aktif. Penulisan tidak
+        lewat REST langsung; gunakan RPC `create_booking` dan `cancel_booking`.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: booking_code, in: query, schema: { type: string } }
+        - { name: status, in: query, description: 'eq.active | eq.expired | eq.cancelled | eq.converted', schema: { type: string } }
+        - { name: product_id, in: query, schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: booking_date.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Daftar booking.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Booking' }
+        '401': { description: Tidak terautentikasi. }
+
+  /rest/v1/rpc/create_booking:
+    post:
+      tags: [Bookings]
+      summary: RPC buat booking (TikTok Live / WhatsApp)
+      description: >-
+        SECURITY DEFINER; memeriksa profil aktif. Mengunci baris produk,
+        menolak produk non-Available / booking aktif ganda, membuat kode
+        `BK-YYYYMMDD-###`, menyisipkan booking, dan mengubah produk ke Booked
+        secara atomik. Mengembalikan baris booking (jsonb).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_product_id, p_customer_name, p_customer_phone, p_source]
+              properties:
+                p_product_id: { type: string, format: uuid }
+                p_customer_name: { type: string }
+                p_customer_phone: { type: string, description: Minimal 8 digit. }
+                p_source: { type: string, enum: [tiktok_live, whatsapp] }
+                p_notes: { type: string, nullable: true }
+                p_booking_date: { type: string, format: date-time, nullable: true }
+            example:
+              p_product_id: 22222222-2222-2222-2222-222222222222
+              p_customer_name: Dewi Lestari
+              p_customer_phone: '081234567804'
+              p_source: tiktok_live
+              p_notes: Keep sampai jam 9 malam
+      responses:
+        '200':
+          description: Booking dibuat dan produk menjadi Booked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { description: Validasi gagal (nama/nomor/sumber/status produk). }
+        '401': { description: Tidak terautentikasi. }
+        '409': { description: Produk sudah Booked/Sold atau punya booking aktif. }
+
+  /rest/v1/rpc/cancel_booking:
+    post:
+      tags: [Bookings]
+      summary: RPC batalkan booking aktif
+      description: >-
+        Hanya booking berstatus Active yang dapat dibatalkan. Mengubah booking
+        ke Cancelled dan mengembalikan produk ke Available secara atomik.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_booking_id]
+              properties:
+                p_booking_id: { type: string, format: uuid }
+            example:
+              p_booking_id: 44444444-4444-4444-4444-444444444444
+      responses:
+        '200':
+          description: Booking dibatalkan; produk Available.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        '400': { description: Booking tidak aktif / tidak dapat dibatalkan. }
+        '404': { description: Booking tidak ditemukan. }
+
+  # ================================ ORDERS =================================
+  /rest/v1/orders:
+    get:
+      tags: [Orders]
+      summary: Daftar pesanan
+      description: >-
+        RLS `orders_select`: SELECT untuk internal aktif. Satu order = satu
+        item, berasal dari satu booking (`booking_id` UNIQUE). Penulisan via
+        RPC; lihat juga Payments untuk konfirmasi bayar.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: order_code, in: query, schema: { type: string } }
+        - { name: booking_id, in: query, schema: { type: string } }
+        - { name: status, in: query, description: 'eq.pending | eq.completed | eq.cancelled', schema: { type: string } }
+        - { name: payment_status, in: query, description: 'eq.unpaid | eq.paid', schema: { type: string } }
+        - { name: customer_phone, in: query, schema: { type: string } }
+        - { name: order_date, in: query, description: 'gte.<iso> / lte.<iso>', schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: order_date.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Daftar order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Order' }
+              example:
+                - id: 55555555-5555-5555-5555-555555555555
+                  order_code: ORD-20261212-001
+                  booking_id: 44444444-4444-4444-4444-444444444444
+                  product_id: 22222222-2222-2222-2222-222222222222
+                  customer_id: null
+                  customer_name: Dewi Lestari
+                  customer_phone: '081234567804'
+                  order_date: '2026-12-12T10:00:00+00:00'
+                  total_amount: 185000
+                  status: pending
+                  payment_status: unpaid
+                  payment_method: null
+                  notes: null
+                  processed_by: 00000000-0000-0000-0000-000000000001
+                  created_at: '2026-12-12T10:00:00+00:00'
+                  updated_at: '2026-12-12T10:00:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+
+  /rest/v1/rpc/create_order_from_booking:
+    post:
+      tags: [Orders]
+      summary: RPC buat order dari booking aktif
+      description: >-
+        Hanya booking Active yang dapat dikonversi; satu booking maksimal satu
+        order. Order awal `pending`/`unpaid`, produk tetap Booked, booking
+        menjadi Converted. Total diambil dari harga jual produk.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_booking_id]
+              properties:
+                p_booking_id: { type: string, format: uuid }
+                p_payment_method: { type: string, enum: [cash, bank_transfer, e_wallet], nullable: true }
+                p_notes: { type: string, nullable: true }
+                p_order_date: { type: string, format: date-time, nullable: true }
+            example:
+              p_booking_id: 44444444-4444-4444-4444-444444444444
+              p_payment_method: cash
+      responses:
+        '200':
+          description: Order dibuat (pending/unpaid).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { description: Booking tidak aktif/sudah dikonversi/produk tidak valid. }
+        '409': { description: Booking sudah memiliki order. }
+
+  /rest/v1/rpc/cancel_order:
+    post:
+      tags: [Orders]
+      summary: RPC batalkan order unpaid
+      description: >-
+        Hanya order Pending + Unpaid yang boleh dibatalkan. Order menjadi
+        Cancelled, booking terkait ikut Cancelled, dan produk kembali
+        Available secara atomik. Order lunas tidak dapat dibatalkan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_order_id]
+              properties:
+                p_order_id: { type: string, format: uuid }
+            example:
+              p_order_id: 55555555-5555-5555-5555-555555555555
+      responses:
+        '200':
+          description: Order dibatalkan; booking & stok diselaraskan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { description: Order lunas/selesai/tidak dapat dibatalkan. }
+
+  # =============================== PAYMENTS ===============================
+  /rest/v1/payments:
+    get:
+      tags: [Payments]
+      summary: Daftar pembayaran
+      description: >-
+        RLS `payments_select`: SELECT untuk internal aktif. Baris pembayaran
+        hanya dibuat oleh RPC `confirm_order_payment`; tidak ada POST/PATCH/DELETE
+        REST. Satu pembayaran per order (`order_id` UNIQUE).
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: order_id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: method, in: query, schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: paid_at.desc } }
+      responses:
+        '200':
+          description: Daftar pembayaran.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Payment' }
+              example:
+                - id: 66666666-6666-6666-6666-666666666666
+                  order_id: 55555555-5555-5555-5555-555555555555
+                  amount: 185000
+                  method: bank_transfer
+                  paid_at: '2026-12-12T10:05:00+00:00'
+                  created_by: 00000000-0000-0000-0000-000000000001
+                  created_at: '2026-12-12T10:05:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+
+  /rest/v1/rpc/confirm_order_payment:
+    post:
+      tags: [Payments]
+      summary: RPC konfirmasi pembayaran
+      description: >-
+        Satu kali per order (guard `payments.order_id` UNIQUE + lock baris).
+        Mengubah order menjadi Paid/Completed, mencatat baris `payments`, dan
+        mengubah produk menjadi Sold secara atomik. Pembayaran ganda ditolak.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_order_id, p_payment_method]
+              properties:
+                p_order_id: { type: string, format: uuid }
+                p_payment_method: { type: string, enum: [cash, bank_transfer, e_wallet] }
+            example:
+              p_order_id: 55555555-5555-5555-5555-555555555555
+              p_payment_method: bank_transfer
+      responses:
+        '200':
+          description: Pembayaran dikonfirmasi; order Completed, produk Sold.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { description: Metode tidak valid / order dibatalkan / sudah selesai. }
+        '409': { description: Pembayaran sudah dikonfirmasi (ganda ditolak). }
+
+  # ============================ STOCK HISTORIES ===========================
+  /rest/v1/stock_histories:
+    get:
+      tags: [Stock Histories]
+      summary: Riwayat audit perubahan stok
+      description: >-
+        RLS `stock_histories_select`: SELECT untuk internal aktif. Baris diisi
+        oleh trigger `trg_products_stock_history`; tidak ada penulisan REST.
+      parameters:
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+        - { name: product_id, in: query, description: 'eq.<uuid>', schema: { type: string } }
+        - { name: new_status, in: query, schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, example: created_at.desc } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Riwayat stok.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StockHistory' }
+        '401': { description: Tidak terautentikasi. }
+
+  # ============================= STORE PROFILE ============================
+  /rest/v1/store_profile:
+    get:
+      tags: [Store Profile]
+      summary: Ambil profil toko (Owner & Admin)
+      description: >-
+        RLS `store_profile_select`: SELECT untuk semua internal aktif. Tabel
+        berisi satu baris dengan `id = 1` (dibuat oleh seed). Admin dapat
+        membaca seluruh informasi termasuk deskripsi dan logo.
+      parameters:
+        - { name: id, in: query, description: 'eq.1', schema: { type: integer, default: 1 } }
+        - { name: select, in: query, schema: { type: string, default: '*' } }
+      responses:
+        '200':
+          description: Profil toko (array satu baris).
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/StoreProfile' }
+              example:
+                - id: 1
+                  store_name: Thriftivy
+                  tagline: Thrift berkualitas, harga bersahabat
+                  description: Toko thrift untuk penjualan melalui TikTok Live dan WhatsApp.
+                  address: Jl. Contoh No. 1, Kota
+                  whatsapp_number: '081234567890'
+                  instagram_username: thriftivy
+                  tiktok_username: thriftivy
+                  logo_path: null
+                  booking_duration_hours: null
+                  currency: IDR
+                  updated_by: 00000000-0000-0000-0000-000000000001
+                  created_at: '2026-12-01T00:00:00+00:00'
+                  updated_at: '2026-12-12T08:00:00+00:00'
+        '401': { description: Tidak terautentikasi. }
+    post:
+      tags: [Store Profile]
+      summary: Upsert profil toko (Owner saja)
+      description: >-
+        Aplikasi memakai upsert (`onConflict=id`, `Prefer:
+        resolution=merge-duplicates,return=representation`). RLS
+        `store_profile_modify_owner` menolak Admin (403/42501). Tidak ada
+        endpoint DELETE (GRANT hanya SELECT/INSERT/UPDATE). Logo diunggah ke
+        bucket Storage `store-assets` (tulis Owner) dan `logo_path` berisi
+        object key, bukan Base64.
+      parameters:
+        - { name: Prefer, in: header, schema: { type: string, example: 'resolution=merge-duplicates,return=representation' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StoreProfileWrite' }
+            example:
+              id: 1
+              store_name: Thriftivy
+              tagline: Thrift berkualitas
+              description: Deskripsi lengkap toko thrift.
+              address: Jl. Contoh No. 1
+              whatsapp_number: '081234567890'
+              instagram_username: thriftivy
+              tiktok_username: thriftivy
+              logo_path: logo-1734000000000.jpg
+      responses:
+        '200':
+          description: Profil tersimpan.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StoreProfile' }
+        '201': { description: Baris profil dibuat. }
+        '401': { description: Tidak terautentikasi. }
+        '403': { description: Admin ditolak RLS (hanya Owner). }
+    patch:
+      tags: [Store Profile]
+      summary: Perbarui sebagian profil toko (Owner saja)
+      description: >-
+        Alternatif PATCH dengan filter `?id=eq.1`. RLS tulis hanya Owner;
+        Admin ditolak.
+      parameters:
+        - { name: id, in: query, required: true, description: 'eq.1', schema: { type: integer } }
+        - { name: Prefer, in: header, schema: { type: string, example: return=representation } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StoreProfileWrite' }
+            example:
+              description: Deskripsi yang diperbarui.
+              address: Alamat baru.
+      responses:
+        '200':
+          description: Profil diperbarui.
+        '403': { description: Admin ditolak. }
+
+  # ============================= SALES REPORTS =============================
+  /rest/v1/rpc/get_order_financials:
+    post:
+      tags: [Sales Reports]
+      summary: Keuangan satu order (Owner-only)
+      description: >-
+        Mengembalikan modal, harga jual, dan laba untuk satu order. Fungsi
+        menolak Admin dengan `42501`. Jangan dipanggil oleh klien Admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_order_id]
+              properties:
+                p_order_id: { type: string, format: uuid }
+            example:
+              p_order_id: 55555555-5555-5555-5555-555555555555
+      responses:
+        '200':
+          description: Data keuangan order.
+          content:
+            application/json:
+              example:
+                order_id: 55555555-5555-5555-5555-555555555555
+                purchase_price: 95000
+                selling_price: 185000
+                profit: 90000
+        '403': { description: Admin ditolak (42501). }
+
+  /rest/v1/rpc/report_sales:
+    post:
+      tags: [Sales Reports]
+      summary: Ringkasan penjualan & keuntungan (Owner-only)
+      description: >-
+        Menghitung hanya order `payment_status=paid` DAN `status=completed`
+        dalam rentang tanggal. Unpaid/Cancelled tidak dihitung; tidak ada
+        penghitungan ganda (satu order satu baris). Modal diambil dari
+        `product_costs`; bila tidak ada, modal diperlakukan 0. Menolak Admin.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_date_from: { type: string, format: date-time, nullable: true }
+                p_date_to: { type: string, format: date-time, nullable: true }
+            example:
+              p_date_from: '2026-12-01T00:00:00+00:00'
+              p_date_to: '2026-12-31T23:59:59+00:00'
+      responses:
+        '200':
+          description: Ringkasan omzet/modal/laba.
+          content:
+            application/json:
+              example:
+                order_count: 12
+                total_revenue: 2220000
+                total_cost: 1140000
+                total_profit: 1080000
+                date_from: '2026-12-01T00:00:00+00:00'
+                date_to: '2026-12-31T23:59:59+00:00'
+        '403': { description: Admin ditolak (42501). }
+
+  /rest/v1/rpc/report_brand_sales:
+    post:
+      tags: [Sales Reports]
+      summary: Penjualan per brand (Owner-only)
+      description: >-
+        Mengembalikan array jsonb `{brand, order_count, revenue, cost, profit}`
+        untuk order lunas/selesai pada rentang tanggal. Brand kosong dikelompokkan
+        sebagai "Tanpa Brand". Menolak Admin.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_date_from: { type: string, format: date-time, nullable: true }
+                p_date_to: { type: string, format: date-time, nullable: true }
+            example:
+              p_date_from: null
+              p_date_to: null
+      responses:
+        '200':
+          description: Ringkasan per brand.
+          content:
+            application/json:
+              example:
+                - brand: Dickies
+                  order_count: 3
+                  revenue: 555000
+                  cost: 285000
+                  profit: 270000
+        '403': { description: Admin ditolak (42501). }
+
+  /rest/v1/rpc/report_category_sales:
+    post:
+      tags: [Sales Reports]
+      summary: Penjualan per kategori (Owner-only)
+      description: >-
+        Mengembalikan array jsonb `{category, order_count, revenue, cost, profit}`
+        untuk order lunas/selesai. Kategori kosong sebagai "Tanpa Kategori".
+        Menolak Admin.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_date_from: { type: string, format: date-time, nullable: true }
+                p_date_to: { type: string, format: date-time, nullable: true }
+            example:
+              p_date_from: null
+              p_date_to: null
+      responses:
+        '200':
+          description: Ringkasan per kategori.
+          content:
+            application/json:
+              example:
+                - category: Celana
+                  order_count: 5
+                  revenue: 925000
+                  cost: 475000
+                  profit: 450000
+        '403': { description: Admin ditolak (42501). }
+
+components:
+  securitySchemes:
+    apikey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: >-
+        Publishable/anon key Supabase (bukan service_role). Ditemukan di
+        Supabase Dashboard → Project Settings → API → `anon`/`public` key.
+        Kunci ini aman untuk klien karena RLS yang membatasi data.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        Access token JWT dari POST `/auth/v1/token?grant_type=password`.
+        Masukkan tanpa awalan `Bearer `; Swagger menambahkannya otomatis.
+
+  schemas:
+    Profile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email, nullable: true }
+        role: { type: string, enum: [owner, admin] }
+        is_active: { type: boolean }
+        avatar_initials: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        product_code: { type: string }
+        product_name: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        size: { type: string }
+        color: { type: string }
+        condition: { type: string }
+        description: { type: string }
+        selling_price: { type: integer, description: Rupiah. }
+        image_path: { type: string, nullable: true, description: Object key Storage, bukan path lokal/Base64. }
+        status: { type: string, enum: [available, booked, sold] }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProductWrite:
+      type: object
+      description: Kolom yang dikirim aplikasi saat tulis produk (tanpa id/timestamp).
+      properties:
+        product_code: { type: string }
+        product_name: { type: string }
+        brand: { type: string }
+        category: { type: string }
+        size: { type: string }
+        color: { type: string }
+        condition: { type: string }
+        description: { type: string }
+        selling_price: { type: integer }
+        image_path: { type: string, nullable: true }
+        status: { type: string, enum: [available, booked, sold] }
+
+    ProductCost:
+      type: object
+      properties:
+        product_id: { type: string, format: uuid }
+        purchase_price: { type: integer, description: Harga modal Rupiah (Owner-only). }
+        updated_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ProductWithCost:
+      allOf:
+        - $ref: '#/components/schemas/Product'
+        - type: object
+          properties:
+            purchase_price: { type: integer, nullable: true, description: Null untuk Admin via RLS. }
+
+    Customer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        whatsapp_number: { type: string, nullable: true }
+        tiktok_username: { type: string, nullable: true }
+        address_note: { type: string, nullable: true }
+        is_active: { type: boolean }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        booking_code: { type: string }
+        product_id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid, nullable: true }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        source: { type: string, enum: [tiktok_live, whatsapp] }
+        status: { type: string, enum: [active, expired, cancelled, converted] }
+        booking_date: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time, nullable: true }
+        notes: { type: string, nullable: true }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        order_code: { type: string }
+        booking_id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        customer_id: { type: string, format: uuid, nullable: true }
+        customer_name: { type: string }
+        customer_phone: { type: string }
+        order_date: { type: string, format: date-time }
+        total_amount: { type: integer }
+        status: { type: string, enum: [pending, completed, cancelled] }
+        payment_status: { type: string, enum: [unpaid, paid] }
+        payment_method: { type: string, enum: [cash, bank_transfer, e_wallet], nullable: true }
+        notes: { type: string, nullable: true }
+        processed_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        amount: { type: integer }
+        method: { type: string, enum: [cash, bank_transfer, e_wallet] }
+        paid_at: { type: string, format: date-time }
+        created_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    StockHistory:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid, nullable: true }
+        previous_status: { type: string, nullable: true }
+        new_status: { type: string }
+        quantity_change: { type: integer }
+        reference_type:
+          type: string
+          enum: [initial, booking, order, cancel, expire, payment, conversion, manual]
+        reference_id: { type: string, format: uuid, nullable: true }
+        notes: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    StoreProfile:
+      type: object
+      properties:
+        id: { type: integer, description: Selalu 1. }
+        store_name: { type: string }
+        tagline: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        whatsapp_number: { type: string, nullable: true }
+        instagram_username: { type: string, nullable: true }
+        tiktok_username: { type: string, nullable: true }
+        logo_path: { type: string, nullable: true, description: Object key Storage `store-assets`. }
+        booking_duration_hours: { type: integer, nullable: true }
+        currency: { type: string }
+        updated_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    StoreProfileWrite:
+      type: object
+      description: Kolom yang dikirim aplikasi saat upsert profil toko.
+      properties:
+        id: { type: integer, description: Selalu 1. }
+        store_name: { type: string }
+        tagline: { type: string, nullable: true }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        whatsapp_number: { type: string, nullable: true }
+        instagram_username: { type: string, nullable: true }
+        tiktok_username: { type: string, nullable: true }
+        logo_path: { type: string, nullable: true }

@@ -256,6 +256,17 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> _handleSave() async {
     FocusScope.of(context).unfocus();
+
+    final existing = widget.existingProduct;
+
+    if (existing?.isArchived == true) {
+      setState(() {
+        _errorMessage =
+            'Produk arsip tidak dapat diedit. Pulihkan produk terlebih dahulu.';
+      });
+      return;
+    }
+
     setState(() {
       _errorMessage = null;
     });
@@ -267,9 +278,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     setState(() {
       _isSaving = true;
     });
-
     try {
-      final existing = widget.existingProduct;
       final resolvedPurchasePrice = _canEditPurchasePrice
           ? int.parse(_purchasePriceController.text.trim())
           : (existing?.purchasePrice ?? 0);
@@ -288,6 +297,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         sellingPrice: int.parse(_sellingPriceController.text.trim()),
         imagePath: _selectedImagePath,
         status: _selectedStatus,
+        isArchived: existing?.isArchived ?? false,
+        archivedAt: existing?.archivedAt,
+        archivedBy: existing?.archivedBy,
         createdAt: existing?.createdAt ?? DateTime.now(),
       );
 

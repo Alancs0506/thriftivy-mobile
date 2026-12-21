@@ -106,6 +106,10 @@ class AppRoutes {
             currentUser: user,
             authService: authService,
             productService: productService,
+            bookingService: bookingService,
+            orderService: resolvedOrderService,
+            customerService: resolvedCustomerService,
+            reportService: resolvedReportService,
           ),
         );
 

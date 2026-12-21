@@ -44,6 +44,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
   String? _selectedCategory;
   String? _selectedBrand;
   ProductStatus? _selectedStatus;
+  bool _showArchived = false;
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -60,6 +61,17 @@ class _ProductListScreenState extends State<ProductListScreen> {
     super.dispose();
   }
 
+  bool get _canViewArchived => widget.currentUser.role.canViewArchivedProducts;
+
+  List<Product> get _activeProducts =>
+      _allProducts.where((p) => !p.isArchived).toList();
+
+  List<Product> get _archivedProducts =>
+      _allProducts.where((p) => p.isArchived).toList();
+
+  List<Product> get _tabScopedProducts =>
+      (_canViewArchived && _showArchived) ? _archivedProducts : _activeProducts;
+
   bool get _hasActiveFilter =>
       _searchQuery.trim().isNotEmpty ||
       _selectedCategory != null ||
@@ -69,7 +81,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
   List<String> get _availableBrands {
     final brands = <String>{
       for (final brand in Brand.defaults) brand.name,
-      for (final product in _allProducts)
+      for (final product in _tabScopedProducts)
         if (product.brand.trim().isNotEmpty) product.brand.trim(),
     };
     return brands.toList()..sort();
@@ -86,13 +98,16 @@ class _ProductListScreenState extends State<ProductListScreen> {
       if (!mounted) return;
       setState(() {
         _allProducts = products;
+        if (!_canViewArchived) {
+          _showArchived = false;
+        }
         _applyFilters();
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Gagal memuat daftar produk lokal: $e';
+        _errorMessage = 'Gagal memuat daftar produk: $e';
         _isLoading = false;
       });
     }
@@ -105,6 +120,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
       category: _selectedCategory,
       brand: _selectedBrand,
       status: _selectedStatus,
+      isArchived: _canViewArchived ? _showArchived : false,
     );
   }
 
@@ -229,7 +245,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final counts = widget.productService.calculateCounts(_allProducts);
+    final counts = widget.productService.calculateCounts(_activeProducts);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -313,7 +329,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
             children: [
               const Text('Produk & Stok', style: AppStyles.headlineLarge),
               Text(
-                '${counts.total} item tersimpan lokal',
+                widget.productService.isLocalStorage
+                    ? '${counts.total} produk aktif (simulasi lokal)'
+                    : '${counts.total} produk aktif',
                 style: AppStyles.bodySmall,
               ),
             ],
@@ -350,7 +368,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
           children: [
             CircularProgressIndicator(color: AppColors.coralRed),
             SizedBox(height: 12),
-            Text('Memuat daftar produk lokal...', style: AppStyles.bodySmall),
+            Text('Memuat daftar produk...', style: AppStyles.bodySmall),
           ],
         ),
       );
@@ -417,6 +435,10 @@ class _ProductListScreenState extends State<ProductListScreen> {
                     const SizedBox(height: 14),
                   ],
                   _buildSummaryRow(counts, isWide: isWide),
+                  if (_canViewArchived) ...[
+                    const SizedBox(height: 12),
+                    _buildArchiveFilterChips(),
+                  ],
                   const SizedBox(height: 14),
                   _buildSearchAndFilters(isWide: isWide),
                   const SizedBox(height: 12),
@@ -425,7 +447,9 @@ class _ProductListScreenState extends State<ProductListScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Menampilkan ${_filteredProducts.length} dari ${_allProducts.length} produk',
+                          _showArchived && _canViewArchived
+                              ? 'Menampilkan ${_filteredProducts.length} dari ${_archivedProducts.length} produk diarsipkan'
+                              : 'Menampilkan ${_filteredProducts.length} dari ${_activeProducts.length} produk',
                           style: AppStyles.bodySmall.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -736,8 +760,72 @@ class _ProductListScreenState extends State<ProductListScreen> {
     );
   }
 
+  Widget _buildArchiveFilterChips() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ChoiceChip(
+          key: const Key('product_tab_active'),
+          selected: !_showArchived,
+          showCheckmark: false,
+          selectedColor: AppColors.coralRed,
+          backgroundColor: AppColors.pureWhite,
+          side: BorderSide(
+            color: !_showArchived ? AppColors.coralRed : AppColors.warmBorder,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
+          ),
+          label: Text(
+            'Aktif (${_activeProducts.length})',
+            style: AppStyles.labelBadge.copyWith(
+              fontSize: 12,
+              color: !_showArchived ? AppColors.pureWhite : AppColors.darkBrown,
+            ),
+          ),
+          onSelected: (_) {
+            if (!_showArchived) return;
+            setState(() {
+              _showArchived = false;
+              _applyFilters();
+            });
+          },
+        ),
+        ChoiceChip(
+          key: const Key('product_tab_archived'),
+          selected: _showArchived,
+          showCheckmark: false,
+          selectedColor: AppColors.darkBrown,
+          backgroundColor: AppColors.pureWhite,
+          side: BorderSide(
+            color: _showArchived ? AppColors.darkBrown : AppColors.warmBorder,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
+          ),
+          label: Text(
+            'Diarsipkan (${_archivedProducts.length})',
+            style: AppStyles.labelBadge.copyWith(
+              fontSize: 12,
+              color: _showArchived ? AppColors.pureWhite : AppColors.darkBrown,
+            ),
+          ),
+          onSelected: (_) {
+            if (_showArchived) return;
+            setState(() {
+              _showArchived = true;
+              _applyFilters();
+            });
+          },
+        ),
+      ],
+    );
+  }
+
   Widget _buildEmptyState() {
     final isFiltering = _hasActiveFilter;
+    final isArchivedTab = _canViewArchived && _showArchived;
     return Container(
       key: const Key('products_empty_state'),
       padding: const EdgeInsets.all(24),
@@ -754,21 +842,29 @@ class _ProductListScreenState extends State<ProductListScreen> {
             child: Icon(
               isFiltering
                   ? Icons.search_off_rounded
-                  : Icons.inventory_2_outlined,
+                  : (isArchivedTab
+                        ? Icons.archive_outlined
+                        : Icons.inventory_2_outlined),
               size: 28,
               color: AppColors.coralRedDark,
             ),
           ),
           const SizedBox(height: 12),
           Text(
-            isFiltering ? 'Produk tidak ditemukan' : 'Belum ada data produk',
+            isFiltering
+                ? 'Produk tidak ditemukan'
+                : (isArchivedTab
+                      ? 'Belum ada produk yang diarsipkan'
+                      : 'Belum ada data produk'),
             style: AppStyles.titleMedium,
           ),
           const SizedBox(height: 6),
           Text(
             isFiltering
                 ? 'Coba ubah kata kunci pencarian atau reset filter yang aktif.'
-                : 'Tambahkan produk thrift pertama menggunakan tombol di bawah.',
+                : (isArchivedTab
+                      ? 'Produk yang diarsipkan akan tampil di sini tanpa menghapus riwayat transaksi.'
+                      : 'Tambahkan produk thrift pertama menggunakan tombol di bawah.'),
             textAlign: TextAlign.center,
             style: AppStyles.bodySmall,
           ),
@@ -779,7 +875,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
               icon: const Icon(Icons.filter_alt_off_outlined),
               label: const Text('Reset Filter'),
             )
-          else
+          else if (!isArchivedTab)
             ElevatedButton.icon(
               onPressed: _openAddProductForm,
               icon: const Icon(Icons.add_rounded),

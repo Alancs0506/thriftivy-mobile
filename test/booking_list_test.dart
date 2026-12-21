@@ -8,6 +8,7 @@ import 'package:thriftivy_mobile/models/product.dart';
 import 'package:thriftivy_mobile/routes/app_routes.dart';
 import 'package:thriftivy_mobile/services/auth_service.dart';
 import 'package:thriftivy_mobile/services/booking_service.dart';
+import 'package:thriftivy_mobile/services/order_service.dart';
 import 'package:thriftivy_mobile/services/product_service.dart';
 import 'package:thriftivy_mobile/theme/app_colors.dart';
 import 'package:thriftivy_mobile/widgets/booking_status_badge.dart';
@@ -518,16 +519,23 @@ void main() {
 
         final completer = Completer<List<Booking>>();
         final delayedBookingService = _DelayedBookingService(
-          productService: productService,
-          completer: completer,
-        );
-        final authService = MockAuthService(simulatedDelay: Duration.zero);
+  productService: productService,
+  completer: completer,
+);
 
+final testOrderService = LocalOrderService(
+  bookingService: delayedBookingService,
+  productService: productService,
+  simulatedDelay: Duration.zero,
+);
+
+final authService = MockAuthService(simulatedDelay: Duration.zero);
         await tester.pumpWidget(
           ThriftivyApp(
             authService: authService,
             productService: productService,
             bookingService: delayedBookingService,
+            orderService: testOrderService,
           ),
         );
 

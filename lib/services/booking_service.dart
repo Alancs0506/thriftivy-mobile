@@ -249,6 +249,12 @@ class LocalBookingService implements BookingService {
       throw const BookingException('Produk tidak ditemukan.');
     }
 
+    if (product.isArchived) {
+      throw const BookingException(
+        'Produk sudah diarsipkan dan tidak dapat dibooking.',
+      );
+    }
+
     if (product.status == ProductStatus.booked) {
       throw const BookingException(
         'Produk sudah berstatus Booked dan tidak dapat dipesan kembali.',

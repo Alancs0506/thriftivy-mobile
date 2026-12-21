@@ -5,7 +5,9 @@ import '../../models/user_role.dart';
 import '../product_service.dart';
 import 'supabase_mappers.dart';
 
-/// Implementasi [ProductService] memakai PostgREST (`/rest/v1/products`).
+/// Implementasi [ProductService] memakai PostgREST (`/rest/v1/products`) untuk
+/// operasi baca/tulis katalog, serta RPC tervalidasi untuk hapus permanen,
+/// arsipkan, dan aktifkan kembali produk.
 ///
 /// Harga modal tidak ada di tabel `products`; ia diambil/ditulis melalui
 /// `product_costs` yang RLS-nya Owner-only. Untuk Admin, pengambilan biaya
@@ -109,11 +111,100 @@ class SupabaseProductService implements ProductService {
   }
 
   @override
-  Future<void> deleteProduct(String productId) async {
+  Future<ProductLifecycleInfo> getProductLifecycleInfo(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
     try {
-      await _client.from(_table).delete().eq('id', productId);
+      final result = await _client.rpc(
+        'get_product_lifecycle_info',
+        params: {'p_product_id': productId},
+      );
+      return ProductLifecycleInfo.fromRpc(
+        Map<String, dynamic>.from(result as Map),
+      );
     } on sb.PostgrestException catch (e) {
       throw ProductException(_friendlyError(e));
+    }
+  }
+
+  @override
+  Future<void> deleteProduct(String productId, {UserRole? actorRole}) async {
+    // Penegakan berlapis: validasi UI/service dan RPC Owner-only di database.
+    if (actorRole != null && !actorRole.canDeleteProduct) {
+      throw const ProductException(
+        'Akses ditolak: hanya Owner yang dapat menghapus produk secara permanen.',
+      );
+    }
+    try {
+      await _client.rpc(
+        'delete_product',
+        params: {'p_product_id': productId},
+      );
+    } on sb.PostgrestException catch (e) {
+      throw ProductException(_friendlyError(e));
+    }
+  }
+
+  @override
+  Future<Product> archiveProduct(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
+    try {
+      final result = await _client.rpc(
+        'archive_product',
+        params: {'p_product_id': productId},
+      );
+      final camel = rowToCamel(Map<String, dynamic>.from(result as Map));
+      if (actorRole?.canViewPurchasePrice ?? false) {
+        final cost = await _fetchCostForProduct(productId);
+        if (cost != null) camel['purchasePrice'] = cost;
+      }
+      return Product.fromJson(camel);
+    } on sb.PostgrestException catch (e) {
+      throw ProductException(_friendlyError(e));
+    }
+  }
+
+  @override
+  Future<Product> restoreProduct(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
+    if (actorRole != null && !actorRole.canRestoreProduct) {
+      throw const ProductException(
+        'Akses ditolak: hanya Owner yang dapat mengaktifkan kembali produk arsip.',
+      );
+    }
+    try {
+      final result = await _client.rpc(
+        'restore_product',
+        params: {'p_product_id': productId},
+      );
+      final camel = rowToCamel(Map<String, dynamic>.from(result as Map));
+      if (actorRole?.canViewPurchasePrice ?? false) {
+        final cost = await _fetchCostForProduct(productId);
+        if (cost != null) camel['purchasePrice'] = cost;
+      }
+      return Product.fromJson(camel);
+    } on sb.PostgrestException catch (e) {
+      throw ProductException(_friendlyError(e));
+    }
+  }
+
+  Future<int?> _fetchCostForProduct(String productId) async {
+    try {
+      final row = await _client
+          .from(_costTable)
+          .select('purchase_price')
+          .eq('product_id', productId)
+          .maybeSingle();
+      if (row == null) return null;
+      return (Map<String, dynamic>.from(row as Map)['purchase_price'] as num?)
+          ?.toInt();
+    } on sb.PostgrestException {
+      return null;
     }
   }
 
@@ -125,6 +216,9 @@ class SupabaseProductService implements ProductService {
     }, onConflict: 'product_id');
   }
 
+  /// Payload edit/tambah katalog. Sengaja TIDAK menyertakan `is_archived`,
+  /// `archived_at`, atau `archived_by` karena kolom tersebut dijaga trigger DB
+  /// dan hanya diubah melalui RPC `archive_product` / `restore_product`.
   Map<String, dynamic> _productPayload(Product product) {
     return {
       'product_code': product.productCode.trim(),
@@ -142,15 +236,25 @@ class SupabaseProductService implements ProductService {
   }
 
   String _friendlyError(sb.PostgrestException e) {
+    final msg = e.message.trim();
     switch (e.code) {
       case '23505':
         return 'Kode produk sudah digunakan atau terjadi data ganda.';
       case '23503':
-        return 'Data tidak dapat diubah/dihapus karena sudah berelasi dengan transaksi.';
+        if (msg.toLowerCase().contains('arsip') ||
+            msg.toLowerCase().contains('riwayat')) {
+          return msg;
+        }
+        return 'Produk sudah memiliki riwayat booking atau transaksi sehingga tidak dapat dihapus permanen. Gunakan fitur Arsipkan Produk.';
       case '42501':
+        if (msg.toLowerCase().contains('akses ditolak') ||
+            msg.toLowerCase().contains('hanya owner') ||
+            msg.toLowerCase().contains('archive_product')) {
+          return msg;
+        }
         return 'Anda tidak memiliki izin untuk operasi ini.';
       default:
-        return e.message;
+        return msg;
     }
   }
 
@@ -163,9 +267,12 @@ class SupabaseProductService implements ProductService {
     String? category,
     String? brand,
     ProductStatus? status,
+    bool? isArchived,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
     return products.where((product) {
+      final matchesArchive =
+          isArchived == null || product.isArchived == isArchived;
       final matchesQuery =
           normalizedQuery.isEmpty ||
           product.productName.toLowerCase().contains(normalizedQuery) ||
@@ -179,7 +286,11 @@ class SupabaseProductService implements ProductService {
           brand.isEmpty ||
           product.brand.toLowerCase() == brand.toLowerCase();
       final matchesStatus = status == null || product.status == status;
-      return matchesQuery && matchesCategory && matchesBrand && matchesStatus;
+      return matchesArchive &&
+          matchesQuery &&
+          matchesCategory &&
+          matchesBrand &&
+          matchesStatus;
     }).toList();
   }
 

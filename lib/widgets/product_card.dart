@@ -60,7 +60,37 @@ class ProductCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        ProductStatusBadge(status: product.status),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            if (product.isArchived)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.cream,
+                                  borderRadius: BorderRadius.circular(
+                                    AppStyles.badgeRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.warmBorder,
+                                  ),
+                                ),
+                                child: Text(
+                                  'Diarsipkan',
+                                  style: AppStyles.labelBadge.copyWith(
+                                    color: AppColors.brownMuted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ProductStatusBadge(status: product.status),
+                          ],
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),

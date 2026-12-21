@@ -99,6 +99,9 @@ class Product {
   final int sellingPrice;
   final String? imagePath;
   final ProductStatus status;
+  final bool isArchived;
+  final DateTime? archivedAt;
+  final String? archivedBy;
   final DateTime createdAt;
 
   const Product({
@@ -115,6 +118,9 @@ class Product {
     required this.sellingPrice,
     this.imagePath,
     required this.status,
+    this.isArchived = false,
+    this.archivedAt,
+    this.archivedBy,
     required this.createdAt,
   });
 
@@ -122,6 +128,7 @@ class Product {
   int get profitMargin => sellingPrice - purchasePrice;
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    final rawArchivedAt = json['archivedAt']?.toString();
     return Product(
       id: (json['id'] ?? '').toString(),
       productCode: (json['productCode'] ?? '').toString(),
@@ -136,6 +143,12 @@ class Product {
       sellingPrice: (json['sellingPrice'] as num?)?.toInt() ?? 0,
       imagePath: json['imagePath'] as String?,
       status: ProductStatusX.fromString(json['status']?.toString()),
+      isArchived: json['isArchived'] == true,
+      archivedAt:
+          (rawArchivedAt == null || rawArchivedAt.isEmpty)
+          ? null
+          : DateTime.tryParse(rawArchivedAt),
+      archivedBy: json['archivedBy']?.toString(),
       createdAt:
           DateTime.tryParse(json['createdAt']?.toString() ?? '') ??
           DateTime.now(),
@@ -157,6 +170,9 @@ class Product {
       'sellingPrice': sellingPrice,
       'imagePath': imagePath,
       'status': status.label,
+      'isArchived': isArchived,
+      'archivedAt': archivedAt?.toIso8601String(),
+      'archivedBy': archivedBy,
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -176,6 +192,10 @@ class Product {
     String? imagePath,
     bool clearImagePath = false,
     ProductStatus? status,
+    bool? isArchived,
+    DateTime? archivedAt,
+    String? archivedBy,
+    bool clearArchivedMeta = false,
     DateTime? createdAt,
   }) {
     return Product(
@@ -192,6 +212,9 @@ class Product {
       sellingPrice: sellingPrice ?? this.sellingPrice,
       imagePath: clearImagePath ? null : (imagePath ?? this.imagePath),
       status: status ?? this.status,
+      isArchived: isArchived ?? this.isArchived,
+      archivedAt: clearArchivedMeta ? null : (archivedAt ?? this.archivedAt),
+      archivedBy: clearArchivedMeta ? null : (archivedBy ?? this.archivedBy),
       createdAt: createdAt ?? this.createdAt,
     );
   }

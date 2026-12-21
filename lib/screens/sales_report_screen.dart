@@ -408,7 +408,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             children: [
               Text('Laporan Penjualan', style: AppStyles.headlineLarge),
               Text(
-                'Omzet, modal, keuntungan, dan riwayat transaksi (khusus Owner)',
+                'Omset, modal, keuntungan, dan riwayat transaksi (khusus Owner)',
                 style: AppStyles.bodySmall,
               ),
             ],
@@ -602,7 +602,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
   Widget _buildSummaryGrid(SalesReport report) {
     final cards = <Widget>[
       _summaryCard(
-        label: 'Total Omzet',
+        label: 'Total Omset',
         value: CurrencyFormatter.formatRupiah(report.totalRevenue),
         icon: Icons.payments_rounded,
         bg: AppColors.cream,
@@ -1046,7 +1046,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
           const Text('Belum ada penjualan lunas', style: AppStyles.titleMedium),
           const SizedBox(height: 6),
           const Text(
-            'Order yang sudah dibayar dan selesai akan dihitung sebagai omzet, modal, dan keuntungan. Order Unpaid/Cancelled tidak dihitung.',
+            'Order yang sudah dibayar dan selesai akan dihitung sebagai omset, modal, dan keuntungan. Order Unpaid/Cancelled tidak dihitung.',
             textAlign: TextAlign.center,
             style: AppStyles.bodySmall,
           ),

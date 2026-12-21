@@ -41,6 +41,14 @@ extension UserRoleX on UserRole {
   bool get canEditPurchasePrice => this == UserRole.owner;
   bool get canViewProfit => this == UserRole.owner;
 
+  /// Pembatasan hak akses pengelolaan siklus hidup produk:
+  /// - Hapus permanen, lihat arsip, dan aktifkan kembali arsip: khusus Owner.
+  /// - Arsipkan produk: Owner dan Admin aktif (divalidasi aturan backend).
+  bool get canDeleteProduct => this == UserRole.owner;
+  bool get canArchiveProduct => true;
+  bool get canViewArchivedProducts => this == UserRole.owner;
+  bool get canRestoreProduct => this == UserRole.owner;
+
   /// Hanya Owner yang boleh mengubah data Profil Toko. Admin boleh melihat
   /// profil (read-only), tetapi penulisan ditolak di service dan RLS.
   bool get canManageStoreProfile => this == UserRole.owner;
@@ -158,7 +166,7 @@ class AppMenuConfig {
     AppMenuItem(
       id: AppMenuId.salesReports,
       title: 'Laporan Penjualan & Keuntungan',
-      subtitle: 'Rekap omzet, brand, dan kategori',
+      subtitle: 'Rekap omset, brand, dan kategori',
       icon: Icons.bar_chart_rounded,
       ownerOnly: true,
       isImplemented: true,

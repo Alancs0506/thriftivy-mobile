@@ -9,10 +9,15 @@ class StockStatusCard extends StatelessWidget {
   final List<StockStatusItem> statuses;
   final int totalCount;
 
+  /// Label opsional sumber data (mis. 'Data Lokal'/'Database'). Jika null,
+  /// tidak ada badge yang dirender — tidak ada label contoh hardcoded.
+  final String? badgeLabel;
+
   const StockStatusCard({
     super.key,
     required this.statuses,
     required this.totalCount,
+    this.badgeLabel,
   });
 
   @override
@@ -31,22 +36,23 @@ class StockStatusCard extends StatelessWidget {
                   style: AppStyles.titleMedium,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.cream,
-                  borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
-                ),
-                child: Text(
-                  'Data Contoh',
-                  style: AppStyles.labelBadge.copyWith(
-                    color: AppColors.coralRedDark,
+              if (badgeLabel != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.cream,
+                    borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
+                  ),
+                  child: Text(
+                    badgeLabel!,
+                    style: AppStyles.labelBadge.copyWith(
+                      color: AppColors.coralRedDark,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 6),

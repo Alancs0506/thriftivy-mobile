@@ -26,9 +26,91 @@ class ProductSummaryCounts {
   });
 }
 
+/// Ringkasan relasi transaksi untuk validasi hapus, arsip, dan aktifkan kembali produk.
+class ProductTransactionRelations {
+  final bool hasBookings;
+  final bool hasActiveBooking;
+  final bool hasOrders;
+  final bool hasPendingOrder;
+  final bool hasPaidOrder;
+  final bool hasPayments;
+
+  const ProductTransactionRelations({
+    this.hasBookings = false,
+    this.hasActiveBooking = false,
+    this.hasOrders = false,
+    this.hasPendingOrder = false,
+    this.hasPaidOrder = false,
+    this.hasPayments = false,
+  });
+
+  bool get hasAnyRelation => hasBookings || hasOrders || hasPayments;
+}
+
+/// Informasi kelayakan aksi hapus permanen, arsip, dan aktifkan kembali suatu produk.
+/// Nilai dari backend Supabase berasal dari RPC `get_product_lifecycle_info`.
+class ProductLifecycleInfo {
+  final String productId;
+  final bool isArchived;
+  final ProductStatus status;
+  final bool hasBookings;
+  final bool hasActiveBooking;
+  final bool hasOrders;
+  final bool hasPendingOrder;
+  final bool hasPaidOrder;
+  final bool hasPayments;
+  final bool hasTransactionRelation;
+  final bool canDelete;
+  final bool canArchive;
+  final bool canRestore;
+  final String? deleteBlockReason;
+  final String? archiveBlockReason;
+  final String? restoreBlockReason;
+
+  const ProductLifecycleInfo({
+    required this.productId,
+    required this.isArchived,
+    required this.status,
+    required this.hasBookings,
+    required this.hasActiveBooking,
+    required this.hasOrders,
+    required this.hasPendingOrder,
+    required this.hasPaidOrder,
+    required this.hasPayments,
+    required this.hasTransactionRelation,
+    required this.canDelete,
+    required this.canArchive,
+    required this.canRestore,
+    this.deleteBlockReason,
+    this.archiveBlockReason,
+    this.restoreBlockReason,
+  });
+
+  factory ProductLifecycleInfo.fromRpc(Map<String, dynamic> map) {
+    return ProductLifecycleInfo(
+      productId: (map['product_id'] ?? '').toString(),
+      isArchived: map['is_archived'] == true,
+      status: ProductStatusX.fromString(map['status']?.toString()),
+      hasBookings: map['has_bookings'] == true,
+      hasActiveBooking: map['has_active_booking'] == true,
+      hasOrders: map['has_orders'] == true,
+      hasPendingOrder: map['has_pending_order'] == true,
+      hasPaidOrder: map['has_paid_order'] == true,
+      hasPayments: map['has_payments'] == true,
+      hasTransactionRelation: map['has_transaction_relation'] == true,
+      canDelete: map['can_delete'] == true,
+      canArchive: map['can_archive'] == true,
+      canRestore: map['can_restore'] == true,
+      deleteBlockReason: map['delete_block_reason']?.toString(),
+      archiveBlockReason: map['archive_block_reason']?.toString(),
+      restoreBlockReason: map['restore_block_reason']?.toString(),
+    );
+  }
+}
+
 /// Kontrak layanan pengelolaan produk agar UI terpisah dari penyimpanan data.
-/// Implementasi saat ini menggunakan penyimpanan lokal sementara ([LocalProductService])
-/// dan dirancang agar mudah diganti dengan REST API pada tahap selanjutnya.
+/// Implementasi tersedia dalam bentuk penyimpanan lokal sementara ([LocalProductService])
+/// maupun backend Supabase ([SupabaseProductService]).
 abstract class ProductService {
   bool get isLocalStorage;
 
@@ -38,7 +120,16 @@ abstract class ProductService {
 
   Future<Product> updateProduct(Product product, {UserRole? actorRole});
 
-  Future<void> deleteProduct(String productId);
+  Future<ProductLifecycleInfo> getProductLifecycleInfo(
+    String productId, {
+    UserRole? actorRole,
+  });
+
+  Future<void> deleteProduct(String productId, {UserRole? actorRole});
+
+  Future<Product> archiveProduct(String productId, {UserRole? actorRole});
+
+  Future<Product> restoreProduct(String productId, {UserRole? actorRole});
 
   List<Product> filterProducts({
     required List<Product> products,
@@ -46,6 +137,7 @@ abstract class ProductService {
     String? category,
     String? brand,
     ProductStatus? status,
+    bool? isArchived,
   });
 
   ProductSummaryCounts calculateCounts(List<Product> products);
@@ -53,16 +145,29 @@ abstract class ProductService {
   bool isProductCodeTaken(String productCode, {String? excludeProductId});
 }
 
+/// Callback async untuk memeriksa relasi booking/order/pembayaran pada mode lokal.
+typedef ProductRelationChecker = Future<ProductTransactionRelations> Function(
+  String productId,
+);
+
 /// Penyimpanan lokal sementara di memori untuk pengelolaan produk Thriftivy.
 /// Catatan: Belum terhubung ke REST API maupun database PostgreSQL.
 class LocalProductService implements ProductService {
   LocalProductService({
     this.simulatedDelay = const Duration(milliseconds: 250),
     List<Product>? initialProducts,
+    this._relationChecker,
   }) : _products = List<Product>.from(initialProducts ?? _seedProducts);
 
   final Duration simulatedDelay;
   final List<Product> _products;
+  ProductRelationChecker? _relationChecker;
+
+  /// Menghubungkan pemeriksa relasi lokal (booking/order/payment) tanpa
+  /// menciptakan ketergantungan sirkular antar constructor service.
+  void attachRelationChecker(ProductRelationChecker checker) {
+    _relationChecker = checker;
+  }
 
   @override
   bool get isLocalStorage => true;
@@ -71,6 +176,91 @@ class LocalProductService implements ProductService {
     if (simulatedDelay > Duration.zero) {
       await Future<void>.delayed(simulatedDelay);
     }
+  }
+
+  Future<ProductTransactionRelations> _checkRelations(String productId) async {
+    final checker = _relationChecker;
+    if (checker == null) {
+      return const ProductTransactionRelations();
+    }
+    return checker(productId);
+  }
+
+  ProductLifecycleInfo _buildLifecycleInfo({
+    required Product product,
+    required ProductTransactionRelations relations,
+    UserRole? actorRole,
+  }) {
+    final isOwner = actorRole == null || actorRole.canDeleteProduct;
+    final canRestoreRole = actorRole == null || actorRole.canRestoreProduct;
+    final hasTxRelation = relations.hasAnyRelation;
+
+    String? deleteReason;
+    if (!isOwner) {
+      deleteReason = 'Hanya Owner yang dapat menghapus produk secara permanen.';
+    } else if (product.isArchived) {
+      deleteReason = 'Produk yang sedang diarsipkan tidak dapat dihapus permanen. Aktifkan kembali terlebih dahulu jika tidak memiliki riwayat transaksi.';
+    } else if (product.isArchived) {
+      deleteReason =
+          'Produk yang sedang diarsipkan tidak dapat dihapus permanen. Aktifkan kembali terlebih dahulu jika tidak memiliki riwayat transaksi.';
+    } else if (relations.hasActiveBooking) {
+      deleteReason = 'Produk masih memiliki booking aktif. Selesaikan atau batalkan booking terlebih dahulu.';
+    } else if (relations.hasPendingOrder) {
+      deleteReason = 'Produk masih memiliki pesanan yang menunggu pembayaran.';
+    } else if (hasTxRelation) {
+      deleteReason = 'Produk sudah memiliki riwayat booking atau transaksi sehingga tidak dapat dihapus permanen. Gunakan fitur Arsipkan Produk.';
+    } else if (product.status != ProductStatus.available) {
+      deleteReason = 'Hanya produk berstatus Available tanpa riwayat transaksi yang dapat dihapus permanen.';
+    }
+
+    String? archiveReason;
+    if (product.isArchived) {
+      archiveReason = 'Produk sudah berada di arsip.';
+    } else if (relations.hasActiveBooking) {
+      archiveReason = 'Produk masih memiliki booking aktif. Selesaikan atau batalkan booking terlebih dahulu.';
+    } else if (relations.hasPendingOrder) {
+      archiveReason = 'Produk masih memiliki pesanan yang menunggu pembayaran.';
+    } else if (product.status == ProductStatus.booked) {
+      archiveReason = 'Produk berstatus Booked tidak dapat diarsipkan sebelum booking diselesaikan atau dibatalkan.';
+    }
+
+    String? restoreReason;
+    if (!canRestoreRole) {
+      restoreReason =
+          'Hanya Owner yang dapat mengaktifkan kembali produk arsip.';
+    } else if (!product.isArchived) {
+      restoreReason = 'Produk tidak sedang diarsipkan.';
+    } else if (relations.hasActiveBooking) {
+      restoreReason = 'Produk masih memiliki booking aktif.';
+    } else if (relations.hasPendingOrder) {
+      restoreReason = 'Produk masih memiliki pesanan yang menunggu pembayaran.';
+    } else if (relations.hasPaidOrder || product.status == ProductStatus.sold) {
+      restoreReason = 'Produk berstatus Sold (stok tunggal sudah terjual) tidak dapat diaktifkan kembali untuk dijual.';
+    } else if (product.status != ProductStatus.available) {
+      restoreReason = 'Produk hanya dapat diaktifkan kembali jika status stoknya Available.';
+    } else if (product.sellingPrice <= 0) {
+      restoreReason =
+          'Harga jual produk harus lebih dari 0 sebelum diaktifkan kembali.';
+    }
+
+    return ProductLifecycleInfo(
+      productId: product.id,
+      isArchived: product.isArchived,
+      status: product.status,
+      hasBookings: relations.hasBookings,
+      hasActiveBooking: relations.hasActiveBooking,
+      hasOrders: relations.hasOrders,
+      hasPendingOrder: relations.hasPendingOrder,
+      hasPaidOrder: relations.hasPaidOrder,
+      hasPayments: relations.hasPayments,
+      hasTransactionRelation: hasTxRelation,
+      canDelete: deleteReason == null,
+      canArchive: archiveReason == null,
+      canRestore: restoreReason == null,
+      deleteBlockReason: deleteReason,
+      archiveBlockReason: archiveReason,
+      restoreBlockReason: restoreReason,
+    );
   }
 
   @override
@@ -103,6 +293,8 @@ class LocalProductService implements ProductService {
           : product.id,
       productCode: normalizedCode,
       purchasePrice: safePurchasePrice,
+      isArchived: false,
+      clearArchivedMeta: true,
     );
     _products.insert(0, newProduct);
     return newProduct;
@@ -113,9 +305,7 @@ class LocalProductService implements ProductService {
     await _applyDelay();
     final index = _products.indexWhere((item) => item.id == product.id);
     if (index == -1) {
-      throw const ProductException(
-        'Produk tidak ditemukan pada penyimpanan lokal.',
-      );
+      throw const ProductException('Produk tidak ditemukan.');
     }
 
     final normalizedCode = product.productCode.trim();
@@ -126,6 +316,7 @@ class LocalProductService implements ProductService {
     }
 
     // Penegakan role: jika bukan Owner, pertahankan harga modal yang sudah ada.
+    // Status arsip juga dipertahankan agar tidak berubah lewat edit biasa.
     final existing = _products[index];
     final safePurchasePrice =
         (actorRole != null && !actorRole.canEditPurchasePrice)
@@ -135,21 +326,134 @@ class LocalProductService implements ProductService {
     final updated = product.copyWith(
       productCode: normalizedCode,
       purchasePrice: safePurchasePrice,
+      isArchived: existing.isArchived,
+      archivedAt: existing.archivedAt,
+      archivedBy: existing.archivedBy,
     );
     _products[index] = updated;
     return updated;
   }
 
   @override
-  Future<void> deleteProduct(String productId) async {
+  Future<ProductLifecycleInfo> getProductLifecycleInfo(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
     await _applyDelay();
-    final initialLength = _products.length;
-    _products.removeWhere((item) => item.id == productId);
-    if (_products.length == initialLength) {
+    final index = _products.indexWhere((item) => item.id == productId);
+    if (index == -1) {
+      throw const ProductException('Produk tidak ditemukan.');
+    }
+    final relations = await _checkRelations(productId);
+    return _buildLifecycleInfo(
+      product: _products[index],
+      relations: relations,
+      actorRole: actorRole,
+    );
+  }
+
+  @override
+  Future<void> deleteProduct(String productId, {UserRole? actorRole}) async {
+    await _applyDelay();
+    if (actorRole != null && !actorRole.canDeleteProduct) {
+      throw const ProductException(
+        'Akses ditolak: hanya Owner yang dapat menghapus produk secara permanen.',
+      );
+    }
+
+    final index = _products.indexWhere((item) => item.id == productId);
+    if (index == -1) {
       throw const ProductException(
         'Produk gagal dihapus karena tidak ditemukan.',
       );
     }
+
+    final product = _products[index];
+    final relations = await _checkRelations(productId);
+    final info = _buildLifecycleInfo(
+      product: product,
+      relations: relations,
+      actorRole: actorRole,
+    );
+    if (!info.canDelete) {
+      throw ProductException(
+        info.deleteBlockReason ?? 'Produk tidak dapat dihapus permanen.',
+      );
+    }
+
+    _products.removeAt(index);
+  }
+
+  @override
+  Future<Product> archiveProduct(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
+    await _applyDelay();
+    final index = _products.indexWhere((item) => item.id == productId);
+    if (index == -1) {
+      throw const ProductException('Produk tidak ditemukan.');
+    }
+
+    final product = _products[index];
+    final relations = await _checkRelations(productId);
+    final info = _buildLifecycleInfo(
+      product: product,
+      relations: relations,
+      actorRole: actorRole,
+    );
+    if (!info.canArchive) {
+      throw ProductException(
+        info.archiveBlockReason ?? 'Produk tidak dapat diarsipkan.',
+      );
+    }
+
+    // Status stok (Available/Sold) dan riwayat transaksi tidak diubah.
+    final archived = product.copyWith(
+      isArchived: true,
+      archivedAt: DateTime.now(),
+      archivedBy: actorRole?.name,
+    );
+    _products[index] = archived;
+    return archived;
+  }
+
+  @override
+  Future<Product> restoreProduct(
+    String productId, {
+    UserRole? actorRole,
+  }) async {
+    await _applyDelay();
+    if (actorRole != null && !actorRole.canRestoreProduct) {
+      throw const ProductException(
+        'Akses ditolak: hanya Owner yang dapat mengaktifkan kembali produk arsip.',
+      );
+    }
+
+    final index = _products.indexWhere((item) => item.id == productId);
+    if (index == -1) {
+      throw const ProductException('Produk tidak ditemukan.');
+    }
+
+    final product = _products[index];
+    final relations = await _checkRelations(productId);
+    final info = _buildLifecycleInfo(
+      product: product,
+      relations: relations,
+      actorRole: actorRole,
+    );
+    if (!info.canRestore) {
+      throw ProductException(
+        info.restoreBlockReason ?? 'Produk tidak dapat diaktifkan kembali.',
+      );
+    }
+
+    final restored = product.copyWith(
+      isArchived: false,
+      clearArchivedMeta: true,
+    );
+    _products[index] = restored;
+    return restored;
   }
 
   @override
@@ -159,9 +463,12 @@ class LocalProductService implements ProductService {
     String? category,
     String? brand,
     ProductStatus? status,
+    bool? isArchived,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
     return products.where((product) {
+      final matchesArchive =
+          isArchived == null || product.isArchived == isArchived;
       final matchesQuery =
           normalizedQuery.isEmpty ||
           product.productName.toLowerCase().contains(normalizedQuery) ||
@@ -176,7 +483,11 @@ class LocalProductService implements ProductService {
           product.brand.toLowerCase() == brand.toLowerCase();
       final matchesStatus = status == null || product.status == status;
 
-      return matchesQuery && matchesCategory && matchesBrand && matchesStatus;
+      return matchesArchive &&
+          matchesQuery &&
+          matchesCategory &&
+          matchesBrand &&
+          matchesStatus;
     }).toList();
   }
 

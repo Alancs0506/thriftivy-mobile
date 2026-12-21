@@ -102,6 +102,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         _selectableProducts = products
             .where(
               (product) =>
+                  !product.isArchived &&
                   product.status == ProductStatus.available &&
                   !productIdsWithActiveBooking.contains(product.id),
             )

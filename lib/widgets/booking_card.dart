@@ -4,6 +4,7 @@ import '../models/booking.dart';
 import '../models/product.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
+import '../utils/date_formatter.dart';
 import 'booking_status_badge.dart';
 import 'product_image_view.dart';
 
@@ -21,14 +22,7 @@ class BookingCard extends StatelessWidget {
     this.onTap,
   });
 
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month/$year • $hour:$minute';
-  }
+  String _formatDate(DateTime date) => DateFormatter.formatDateTimeWib(date);
 
   @override
   Widget build(BuildContext context) {
@@ -260,11 +254,15 @@ class BookingCard extends StatelessWidget {
         children: [
           Icon(icon, size: 12.5, color: AppColors.brownMuted),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: AppStyles.bodySmall.copyWith(
-              fontSize: 11.5,
-              color: AppColors.darkBrown,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppStyles.bodySmall.copyWith(
+                fontSize: 11.5,
+                color: AppColors.darkBrown,
+              ),
             ),
           ),
         ],

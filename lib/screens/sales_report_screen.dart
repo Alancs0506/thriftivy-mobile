@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/date_formatter.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/placeholder_notice_banner.dart';
 
@@ -317,9 +318,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
 
   String _formatRangeLabel() {
     if (_period == _ReportPeriod.custom && _customRange != null) {
-      String d(DateTime x) =>
-          '${x.day.toString().padLeft(2, '0')}/${x.month.toString().padLeft(2, '0')}/${x.year}';
-      return '${d(_customRange!.start)} - ${d(_customRange!.end)}';
+      return '${DateFormatter.formatDateWib(_customRange!.start)} - ${DateFormatter.formatDateWib(_customRange!.end)}';
     }
     switch (_period) {
       case _ReportPeriod.today:
@@ -337,14 +336,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
     }
   }
 
-  String _formatDateTime(DateTime date) {
-    final d = date.day.toString().padLeft(2, '0');
-    final m = date.month.toString().padLeft(2, '0');
-    final y = date.year.toString();
-    final h = date.hour.toString().padLeft(2, '0');
-    final min = date.minute.toString().padLeft(2, '0');
-    return '$d/$m/$y • $h:$min';
-  }
+  String _formatDateTime(DateTime date) => DateFormatter.formatDateTimeWib(date);
 
   @override
   Widget build(BuildContext context) {

@@ -369,7 +369,7 @@ void main() {
         expect(find.text('Siti Aisyah'), findsOneWidget);
         expect(find.text('081234567801'), findsOneWidget);
         expect(find.text('TikTok Live'), findsOneWidget);
-        expect(find.text('10/12/2026 • 19:00'), findsOneWidget);
+        expect(find.text('10/12/2026 • 19:00 WIB'), findsOneWidget);
         expect(find.text('Active'), findsWidgets);
         expect(find.text('Keep sampai jam 9 malam'), findsOneWidget);
 

@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import '../models/product.dart';
 import '../models/user_role.dart';
+import '../utils/product_image_helper.dart';
 
 /// Exception khusus untuk operasi pengelolaan produk.
 class ProductException implements Exception {
@@ -130,6 +133,20 @@ abstract class ProductService {
   Future<Product> archiveProduct(String productId, {UserRole? actorRole});
 
   Future<Product> restoreProduct(String productId, {UserRole? actorRole});
+
+  /// Mengunggah foto produk ke storage dan mengembalikan object key.
+  Future<String> uploadProductImage({
+    required String productId,
+    required Uint8List bytes,
+    required String fileName,
+    String? contentType,
+  });
+
+  /// Menghapus foto produk dari storage (best-effort cleanup).
+  Future<void> deleteProductImage(String objectKey);
+
+  /// Mengubah object key storage menjadi URL yang dapat dimuat lintas perangkat.
+  String? resolveProductImageUrl(String? imagePath);
 
   List<Product> filterProducts({
     required List<Product> products,
@@ -527,6 +544,31 @@ class LocalProductService implements ProductService {
           item.productCode.trim().toLowerCase() == target &&
           item.id != excludeProductId,
     );
+  }
+
+  @override
+  Future<String> uploadProductImage({
+    required String productId,
+    required Uint8List bytes,
+    required String fileName,
+    String? contentType,
+  }) async {
+    await _applyDelay();
+    final mime = contentType ?? ProductImageHelper.detectContentType(fileName) ?? 'image/jpeg';
+    return ProductImageHelper.buildProductImageObjectKey(
+      productId: productId,
+      contentType: mime,
+    );
+  }
+
+  @override
+  Future<void> deleteProductImage(String objectKey) async {
+    // Mode lokal tidak menyimpan objek di server.
+  }
+
+  @override
+  String? resolveProductImageUrl(String? imagePath) {
+    return ProductImageHelper.resolveProductImageUrl(imagePath);
   }
 
   static final List<Product> _seedProducts = [

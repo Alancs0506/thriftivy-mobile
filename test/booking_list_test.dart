@@ -250,7 +250,7 @@ void main() {
         expect(find.text('TF-BJ-103'), findsOneWidget);
         expect(find.text('Andi Pratama'), findsOneWidget);
         expect(find.text('080000000104'), findsOneWidget);
-        expect(find.text('12/12/2026 • 10:00'), findsOneWidget);
+        expect(find.text('12/12/2026 • 10:00 WIB'), findsOneWidget);
         expect(find.text('WhatsApp'), findsWidgets);
 
         // Scroll ke bawah untuk memastikan item TikTok Live juga tampil rapi

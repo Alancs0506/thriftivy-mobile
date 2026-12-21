@@ -5,6 +5,7 @@ import '../models/product.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/date_formatter.dart';
 import 'order_status_badge.dart';
 import 'payment_status_badge.dart';
 import 'product_image_view.dart';
@@ -18,14 +19,7 @@ class OrderCard extends StatelessWidget {
 
   const OrderCard({super.key, required this.order, this.product, this.onTap});
 
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month/$year • $hour:$minute';
-  }
+  String _formatDate(DateTime date) => DateFormatter.formatDateTimeWib(date);
 
   @override
   Widget build(BuildContext context) {
@@ -139,11 +133,15 @@ class OrderCard extends StatelessWidget {
                                 color: AppColors.brownMuted,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                _formatDate(order.orderDate),
-                                style: AppStyles.bodySmall.copyWith(
-                                  fontSize: 11.5,
-                                  color: AppColors.darkBrown,
+                              Flexible(
+                                child: Text(
+                                  _formatDate(order.orderDate),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppStyles.bodySmall.copyWith(
+                                    fontSize: 11.5,
+                                    color: AppColors.darkBrown,
+                                  ),
                                 ),
                               ),
                             ],

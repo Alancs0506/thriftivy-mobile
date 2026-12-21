@@ -9,6 +9,7 @@ import '../services/customer_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/date_formatter.dart';
 
 /// Halaman detail satu pelanggan: info kontak, riwayat booking, dan riwayat pesanan.
 class CustomerDetailScreen extends StatefulWidget {
@@ -67,14 +68,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
-  String _formatDateTime(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final year = date.year.toString();
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month/$year • $hour:$minute';
-  }
+  String _formatDateTime(DateTime date) => DateFormatter.formatDateTimeWib(date);
 
   @override
   Widget build(BuildContext context) {

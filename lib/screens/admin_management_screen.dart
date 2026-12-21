@@ -8,6 +8,7 @@ import '../services/auth_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
+import '../utils/date_formatter.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/placeholder_notice_banner.dart';
 
@@ -129,12 +130,8 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
         .pushNamedAndRemoveUntil(AppRoutes.login, (route) => false);
   }
 
-  String _formatDate(DateTime? date) {
-    if (date == null) return 'Tanggal tidak tersedia';
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month/${date.year}';
-  }
+  String _formatDate(DateTime? date) =>
+      DateFormatter.formatDateWib(date, fallback: 'Tanggal tidak tersedia');
 
   Future<void> _confirmAndToggle(AdminAccount admin, bool activate) async {
     final action = activate ? 'Mengaktifkan' : 'Menonaktifkan';

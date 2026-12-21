@@ -1,21 +1,30 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../models/product.dart';
 import '../../models/user_role.dart';
+import '../../utils/product_image_helper.dart';
 import '../product_service.dart';
 import 'supabase_mappers.dart';
+import 'supabase_storage_service.dart';
 
 /// Implementasi [ProductService] memakai PostgREST (`/rest/v1/products`) untuk
-/// operasi baca/tulis katalog, serta RPC tervalidasi untuk hapus permanen,
-/// arsipkan, dan aktifkan kembali produk.
+/// operasi baca/tulis katalog, [SupabaseStorageService] untuk unggah/resolusi
+/// foto produk di bucket `product-images`, serta RPC tervalidasi untuk hapus
+/// permanen, arsipkan, dan aktifkan kembali produk.
 ///
 /// Harga modal tidak ada di tabel `products`; ia diambil/ditulis melalui
 /// `product_costs` yang RLS-nya Owner-only. Untuk Admin, pengambilan biaya
 /// dikembalikan kosong oleh RLS sehingga `purchasePrice` bernilai 0.
 class SupabaseProductService implements ProductService {
-  SupabaseProductService(this._client);
+  SupabaseProductService(
+    this._client, {
+    SupabaseStorageService? storageService,
+  }) : _storageService = storageService ?? SupabaseStorageService(_client);
 
   final sb.SupabaseClient _client;
+  final SupabaseStorageService _storageService;
 
   static const String _table = 'products';
   static const String _costTable = 'product_costs';
@@ -89,6 +98,22 @@ class SupabaseProductService implements ProductService {
   Future<Product> updateProduct(Product product, {UserRole? actorRole}) async {
     final isOwner = actorRole?.canEditPurchasePrice ?? false;
     try {
+      String? previousImagePath;
+      try {
+        final existingRow = await _client
+            .from(_table)
+            .select('image_path')
+            .eq('id', product.id)
+            .maybeSingle();
+        if (existingRow != null) {
+          previousImagePath =
+              Map<String, dynamic>.from(existingRow as Map)['image_path']
+                  ?.toString();
+        }
+      } on sb.PostgrestException {
+        previousImagePath = null;
+      }
+
       final updated = await _client
           .from(_table)
           .update(_productPayload(product))
@@ -102,11 +127,50 @@ class SupabaseProductService implements ProductService {
         await _upsertCost(product.id, product.purchasePrice);
       }
 
+      // Hapus objek lama hanya SETELAH database berhasil diperbarui, dan hanya
+      // jika berupa object key Storage yang tidak dipakai produk lain.
+      final newImagePath = row['image_path']?.toString();
+      await _cleanupUnusedImage(
+        previousImagePath: previousImagePath,
+        newImagePath: newImagePath,
+        excludeProductId: product.id,
+      );
+
       final camel = rowToCamel(row);
       if (isOwner) camel['purchasePrice'] = product.purchasePrice;
       return Product.fromJson(camel);
     } on sb.PostgrestException catch (e) {
       throw ProductException(_friendlyError(e));
+    }
+  }
+
+  Future<void> _cleanupUnusedImage({
+    required String? previousImagePath,
+    required String? newImagePath,
+    required String excludeProductId,
+  }) async {
+    final oldKey = previousImagePath?.trim();
+    final newKey = newImagePath?.trim();
+    if (oldKey == null ||
+        oldKey.isEmpty ||
+        oldKey == newKey ||
+        !ProductImageHelper.isStorageObjectKey(oldKey)) {
+      return;
+    }
+
+    try {
+      final stillUsed = await _client
+          .from(_table)
+          .select('id')
+          .eq('image_path', oldKey)
+          .neq('id', excludeProductId)
+          .limit(1);
+      if ((stillUsed as List).isEmpty) {
+        await _storageService.deleteProductImage(oldKey);
+      }
+    } catch (_) {
+      // Cleanup bersifat best-effort agar kegagalan hapus file lama tidak
+      // menggagalkan pembaruan database yang sudah berhasil.
     }
   }
 
@@ -219,7 +283,25 @@ class SupabaseProductService implements ProductService {
   /// Payload edit/tambah katalog. Sengaja TIDAK menyertakan `is_archived`,
   /// `archived_at`, atau `archived_by` karena kolom tersebut dijaga trigger DB
   /// dan hanya diubah melalui RPC `archive_product` / `restore_product`.
+  ///
+  /// Menolak penyimpanan `blob:`, `file:`, `content:`, maupun path lokal
+  /// perangkat ke `public.products.image_path`.
   Map<String, dynamic> _productPayload(Product product) {
+    final rawImagePath = product.imagePath?.trim();
+    if (rawImagePath != null &&
+        rawImagePath.isNotEmpty &&
+        ProductImageHelper.isNonPersistentImagePath(rawImagePath)) {
+      throw const ProductException(
+        'Foto produk masih berupa URL sementara (blob:) atau path lokal perangkat dan belum diunggah ke Supabase Storage. Silakan pilih ulang foto dari galeri.',
+      );
+    }
+
+    final normalizedImagePath = (rawImagePath == null || rawImagePath.isEmpty)
+        ? null
+        : (ProductImageHelper.isStorageObjectKey(rawImagePath)
+              ? ProductImageHelper.normalizeObjectKey(rawImagePath)
+              : rawImagePath);
+
     return {
       'product_code': product.productCode.trim(),
       'product_name': product.productName,
@@ -230,7 +312,7 @@ class SupabaseProductService implements ProductService {
       'condition': product.condition,
       'description': product.description,
       'selling_price': product.sellingPrice,
-      'image_path': product.imagePath,
+      'image_path': normalizedImagePath,
       'status': product.status.name,
     };
   }
@@ -327,5 +409,30 @@ class SupabaseProductService implements ProductService {
   @override
   bool isProductCodeTaken(String productCode, {String? excludeProductId}) {
     return false;
+  }
+
+  @override
+  Future<String> uploadProductImage({
+    required String productId,
+    required Uint8List bytes,
+    required String fileName,
+    String? contentType,
+  }) {
+    return _storageService.uploadProductImage(
+      productId: productId,
+      bytes: bytes,
+      fileName: fileName,
+      contentType: contentType,
+    );
+  }
+
+  @override
+  Future<void> deleteProductImage(String objectKey) {
+    return _storageService.deleteProductImage(objectKey);
+  }
+
+  @override
+  String? resolveProductImageUrl(String? imagePath) {
+    return _storageService.productImageUrl(imagePath);
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import '../services/product_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 import '../utils/app_constants.dart';
+import '../utils/product_image_helper.dart';
 import '../widgets/product_image_view.dart';
 
 /// Halaman form untuk menambah produk baru atau mengedit produk yang sudah ada.
@@ -52,10 +54,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late String _selectedCategory;
   late ProductStatus _selectedStatus;
   String? _selectedImagePath;
+  Uint8List? _pendingImageBytes;
+  String? _pendingImageFileName;
+  String? _pendingImageContentType;
+  bool _hasNewImagePicked = false;
 
   bool _isPickingImage = false;
+  bool _isMigratingLegacyImage = false;
   bool _isSaving = false;
   String? _errorMessage;
+
+  bool get _hasLegacyLocalImage =>
+      !widget.productService.isLocalStorage &&
+      !_hasNewImagePicked &&
+      ProductImageHelper.isNonPersistentImagePath(_selectedImagePath);
 
   bool get _canEditPurchasePrice =>
       widget.currentUser.role.canEditPurchasePrice;
@@ -150,14 +162,28 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
     try {
       String? pickedPath;
+      Uint8List? pickedBytes;
+      String? pickedName;
+      String? pickedMime;
+
       if (widget.onPickGalleryImage != null) {
         pickedPath = await widget.onPickGalleryImage!();
+        pickedName = pickedPath;
       } else {
         final pickedFile = await _imagePicker.pickImage(
           source: ImageSource.gallery,
           imageQuality: 85,
         );
-        pickedPath = pickedFile?.path;
+        if (pickedFile != null) {
+          pickedPath = pickedFile.path;
+          pickedName = pickedFile.name.isNotEmpty
+              ? pickedFile.name
+              : pickedFile.path;
+          pickedMime =
+              pickedFile.mimeType ??
+              ProductImageHelper.detectContentType(pickedName);
+          pickedBytes = await pickedFile.readAsBytes();
+        }
       }
 
       if (!mounted) return;
@@ -169,6 +195,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
       setState(() {
         _selectedImagePath = pickedPath!.trim();
+        _pendingImageBytes = pickedBytes;
+        _pendingImageFileName = pickedName;
+        _pendingImageContentType =
+            pickedMime ?? ProductImageHelper.detectContentType(pickedName);
+        _hasNewImagePicked = true;
+        _errorMessage = null;
       });
     } on PlatformException {
       if (!mounted) return;
@@ -188,11 +220,88 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   void _removeSelectedImage() {
-    if (_isSaving || _isPickingImage) return;
+    if (_isSaving || _isPickingImage || _isMigratingLegacyImage) return;
     setState(() {
       _selectedImagePath = null;
+      _pendingImageBytes = null;
+      _pendingImageFileName = null;
+      _pendingImageContentType = null;
+      _hasNewImagePicked = false;
     });
     _showSnackBar('Foto produk dihapus dari form.');
+  }
+
+  Future<void> _migrateLegacyLocalImage() async {
+    final existing = widget.existingProduct;
+    final legacyPath = _selectedImagePath;
+    if (existing == null ||
+        legacyPath == null ||
+        !_hasLegacyLocalImage ||
+        _isSaving ||
+        _isMigratingLegacyImage) {
+      return;
+    }
+
+    setState(() {
+      _isMigratingLegacyImage = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final bytes = await ProductImageHelper.readLocalFileBytes(legacyPath);
+      if (bytes == null || bytes.isEmpty) {
+        throw const ProductException(
+          'File foto lama tidak ditemukan di perangkat ini. Silakan pilih foto baru dari galeri.',
+        );
+      }
+
+      final contentType =
+          ProductImageHelper.detectContentType(legacyPath) ?? 'image/jpeg';
+      final objectKey = await widget.productService.uploadProductImage(
+        productId: existing.id,
+        bytes: bytes,
+        fileName: legacyPath,
+        contentType: contentType,
+      );
+
+      final updatedProduct = existing.copyWith(imagePath: objectKey);
+      try {
+        await widget.productService.updateProduct(
+          updatedProduct,
+          actorRole: widget.currentUser.role,
+        );
+      } catch (e) {
+        // Jangan tinggalkan objek yatim bila update DB gagal.
+        await widget.productService.deleteProductImage(objectKey);
+        rethrow;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _selectedImagePath = objectKey;
+        _pendingImageBytes = null;
+        _pendingImageFileName = null;
+        _pendingImageContentType = null;
+        _hasNewImagePicked = false;
+      });
+      _showSnackBar('Foto lama berhasil diunggah ke server.');
+    } on ProductException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Gagal mengunggah foto lama ke server.';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isMigratingLegacyImage = false;
+        });
+      }
+    }
   }
 
   String? _validateRequired(String? value, String fieldLabel) {
@@ -278,10 +387,53 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     setState(() {
       _isSaving = true;
     });
+    String? newlyUploadedObjectKey;
     try {
       final resolvedPurchasePrice = _canEditPurchasePrice
           ? int.parse(_purchasePriceController.text.trim())
           : (existing?.purchasePrice ?? 0);
+
+      String? imagePathToSave = _selectedImagePath;
+
+      // Pada backend Supabase, foto baru WAJIB diunggah ke Storage terlebih
+      // dahulu dan database hanya menyimpan object key (bukan path lokal).
+      if (!widget.productService.isLocalStorage) {
+        if (_hasNewImagePicked) {
+          Uint8List? bytesToUpload = _pendingImageBytes;
+          if ((bytesToUpload == null || bytesToUpload.isEmpty) &&
+              !kIsWeb &&
+              _selectedImagePath != null &&
+              ProductImageHelper.localFileExists(_selectedImagePath)) {
+            bytesToUpload = await ProductImageHelper.readLocalFileBytes(
+              _selectedImagePath,
+            );
+          }
+
+          if (bytesToUpload == null || bytesToUpload.isEmpty) {
+            throw const ProductException(
+              'Gagal membaca file foto yang dipilih. Silakan pilih ulang foto dari galeri.',
+            );
+          }
+
+          final uploadFolderId = (existing != null && existing.id.isNotEmpty)
+              ? existing.id
+              : _codeController.text.trim();
+
+          newlyUploadedObjectKey = await widget.productService
+              .uploadProductImage(
+                productId: uploadFolderId,
+                bytes: bytesToUpload,
+                fileName: _pendingImageFileName ?? _selectedImagePath ?? 'photo.jpg',
+                contentType: _pendingImageContentType,
+              );
+          imagePathToSave = newlyUploadedObjectKey;
+        } else if (imagePathToSave != null &&
+            ProductImageHelper.isNonPersistentImagePath(imagePathToSave)) {
+          throw const ProductException(
+            'Foto produk masih berupa URL sementara (blob:) atau path lokal perangkat. Unggah foto lama ke server atau pilih foto baru dari galeri terlebih dahulu.',
+          );
+        }
+      }
 
       final productData = Product(
         id: existing?.id ?? '',
@@ -295,7 +447,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         description: _descriptionController.text.trim(),
         purchasePrice: resolvedPurchasePrice,
         sellingPrice: int.parse(_sellingPriceController.text.trim()),
-        imagePath: _selectedImagePath,
+        imagePath: imagePathToSave,
         status: _selectedStatus,
         isArchived: existing?.isArchived ?? false,
         archivedAt: existing?.archivedAt,
@@ -316,11 +468,25 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (!mounted) return;
       Navigator.of(context).pop(savedProduct);
     } on ProductException catch (e) {
+      if (newlyUploadedObjectKey != null) {
+        try {
+          await widget.productService.deleteProductImage(
+            newlyUploadedObjectKey,
+          );
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _errorMessage = e.message;
       });
     } catch (_) {
+      if (newlyUploadedObjectKey != null) {
+        try {
+          await widget.productService.deleteProductImage(
+            newlyUploadedObjectKey,
+          );
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
         _errorMessage = 'Terjadi kesalahan saat menyimpan data produk.';
@@ -623,7 +789,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Widget _buildImagePickerSection() {
     final hasImage =
-        _selectedImagePath != null && _selectedImagePath!.trim().isNotEmpty;
+        (_pendingImageBytes != null && _pendingImageBytes!.isNotEmpty) ||
+        (_selectedImagePath != null && _selectedImagePath!.trim().isNotEmpty);
+    final legacyFileExists =
+        _hasLegacyLocalImage &&
+        ProductImageHelper.localFileExists(_selectedImagePath);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -640,13 +810,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'Foto Produk (Lokal)',
+                  'Foto Produk',
                   style: AppStyles.titleMedium,
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                hasImage ? 'Foto dipilih' : 'Opsional',
+                _hasNewImagePicked
+                    ? 'Siap diunggah'
+                    : (hasImage ? 'Foto dipilih' : 'Opsional'),
                 style: AppStyles.bodySmall,
               ),
             ],
@@ -655,13 +827,67 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           ProductImageView(
             key: const Key('form_image_preview'),
             imagePath: _selectedImagePath,
+            previewBytes: _pendingImageBytes,
             categoryLabel: _selectedCategory,
+            imageUrlResolver: widget.productService.resolveProductImageUrl,
             width: double.infinity,
             height: 170,
             borderRadius: 14,
             placeholderIconSize: 42,
             showPlaceholderLabel: true,
           ),
+          if (_hasLegacyLocalImage) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.cream,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.peach),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    legacyFileExists
+                        ? 'Foto lama masih tersimpan sebagai path lokal perangkat ini. Unggah ke server agar tampil di semua perangkat.'
+                        : ProductImageHelper.isBlobUrl(_selectedImagePath)
+                        ? 'Foto produk ini tersimpan sebagai URL sementara browser (blob:) dan tidak dapat diakses dari perangkat lain. Pilih ulang foto dari galeri untuk mengunggahnya ke Supabase Storage.'
+                        : 'Foto lama hanya tersimpan di perangkat sebelumnya dan tidak ditemukan di perangkat ini. Pilih foto baru dari galeri untuk memperbarui.',
+                    style: AppStyles.bodySmall.copyWith(
+                      color: AppColors.darkBrown,
+                    ),
+                  ),
+                  if (legacyFileExists) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('migrate_legacy_image_button'),
+                      onPressed: (_isSaving || _isMigratingLegacyImage)
+                          ? null
+                          : _migrateLegacyLocalImage,
+                      icon: _isMigratingLegacyImage
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.coralRedDark,
+                              ),
+                            )
+                          : const Icon(Icons.cloud_upload_outlined, size: 18),
+                      label: const Text('Unggah Foto Lama ke Server'),
+                      style: AppStyles.secondaryButtonStyle(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           if (!hasImage)
             OutlinedButton.icon(

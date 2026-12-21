@@ -4,7 +4,7 @@ import '../models/dashboard_summary.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_styles.dart';
 
-/// Kartu modul yang direncanakan untuk tahap pengembangan selanjutnya.
+/// Kartu modul aplikasi pada bagian Roadmap Dashboard.
 class PlannedModuleCard extends StatelessWidget {
   final PlannedModuleItem module;
   final VoidCallback? onTap;
@@ -13,13 +13,6 @@ class PlannedModuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final badgeBgColor = module.isAvailable
-        ? AppColors.statusAvailableBg
-        : AppColors.cream;
-    final badgeTextColor = module.isAvailable
-        ? AppColors.statusAvailable
-        : AppColors.brownMuted;
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -27,68 +20,49 @@ class PlannedModuleCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppStyles.cardRadius),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: AppStyles.cardDecoration(),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: module.isAvailable
-                      ? AppColors.statusAvailableBg
-                      : AppColors.peachLight,
+                  color: AppColors.cream,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   module.icon,
-                  color: module.isAvailable
-                      ? AppColors.statusAvailable
-                      : AppColors.coralRed,
-                  size: 22,
+                  color: AppColors.coralRedDark,
+                  size: 20,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            module.title,
-                            style: AppStyles.titleMedium,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: badgeBgColor,
-                            borderRadius: BorderRadius.circular(
-                              AppStyles.badgeRadius,
-                            ),
-                          ),
-                          child: Text(
-                            module.stageLabel,
-                            style: AppStyles.labelBadge.copyWith(
-                              fontSize: 10,
-                              color: badgeTextColor,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      module.title,
+                      style: AppStyles.titleMedium,
                     ),
-                    const SizedBox(height: 4),
-                    Text(module.description, style: AppStyles.bodySmall),
+                    const SizedBox(height: 3),
+                    Text(
+                      module.description,
+                      style: AppStyles.bodySmall,
+                    ),
                   ],
                 ),
               ),
+              if (onTap != null) ...[
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: AppColors.brownMuted,
+                ),
+              ],
             ],
           ),
         ),

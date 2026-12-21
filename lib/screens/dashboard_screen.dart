@@ -356,17 +356,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     required bool isLocal,
     required SalesReport? report,
   }) {
-    final badge = isLocal ? 'Lokal' : 'Database';
-
     final metrics = <DashboardMetric>[
       DashboardMetric(
         id: 'products',
         title: 'Total Produk',
         value: '${counts.total} item',
         subtitle: 'Katalog thrift (1 stok/barang)',
-        badgeLabel: badge,
+        badgeLabel: '',
         icon: Icons.checkroom_rounded,
-        accentColor: AppColors.coralRed,
+        accentColor: AppColors.coralRedDark,
         iconBgColor: AppColors.peachLight,
         isPlaceholder: false,
       ),
@@ -375,10 +373,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Stok Tersedia',
         value: '${counts.available} pcs',
         subtitle: 'Siap dijual atau di-booking',
-        badgeLabel: badge,
+        badgeLabel: '',
         icon: Icons.inventory_2_rounded,
-        accentColor: AppColors.statusAvailable,
-        iconBgColor: AppColors.statusAvailableBg,
+        accentColor: AppColors.coralRedDark,
+        iconBgColor: AppColors.cream,
         isPlaceholder: false,
       ),
       DashboardMetric(
@@ -386,10 +384,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Booking Aktif',
         value: '$activeBookings item',
         subtitle: 'TikTok Live & WhatsApp',
-        badgeLabel: badge,
+        badgeLabel: '',
         icon: Icons.bookmark_added_rounded,
-        accentColor: AppColors.statusBooked,
-        iconBgColor: AppColors.statusBookedBg,
+        accentColor: AppColors.brownMuted,
+        iconBgColor: AppColors.peachLight,
         isPlaceholder: false,
       ),
       DashboardMetric(
@@ -399,7 +397,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         subtitle: cancelledOrders > 0
             ? '$cancelledOrders batal tidak dihitung'
             : 'Pending & selesai',
-        badgeLabel: badge,
+        badgeLabel: '',
         icon: Icons.receipt_long_rounded,
         accentColor: AppColors.darkBrown,
         iconBgColor: AppColors.cream,
@@ -410,10 +408,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: 'Total Pelanggan',
         value: '$customerCount orang',
         subtitle: 'Pelanggan dari transaksi',
-        badgeLabel: badge,
+        badgeLabel: '',
         icon: Icons.people_outline_rounded,
-        accentColor: AppColors.coralRedDark,
-        iconBgColor: AppColors.peachLight,
+        accentColor: AppColors.brownMuted,
+        iconBgColor: AppColors.cream,
         isPlaceholder: false,
       ),
     ];
@@ -431,7 +429,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Total Omset',
           value: CurrencyFormatter.formatRupiah(revenue),
           subtitle: 'Order lunas & selesai',
-          badgeLabel: 'Owner',
+          badgeLabel: '',
           icon: Icons.payments_rounded,
           accentColor: AppColors.darkBrown,
           iconBgColor: AppColors.cream,
@@ -444,10 +442,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Total Modal',
           value: CurrencyFormatter.formatRupiah(cost),
           subtitle: 'Modal - barang terjual',
-          badgeLabel: 'Owner',
+          badgeLabel: '',
           icon: Icons.inventory_2_outlined,
-          accentColor: AppColors.statusBooked,
-          iconBgColor: AppColors.statusBookedBg,
+          accentColor: AppColors.brownMuted,
+          iconBgColor: AppColors.peachLight,
           isPlaceholder: false,
         ),
       );
@@ -457,10 +455,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           title: 'Keuntungan',
           value: CurrencyFormatter.formatRupiah(profit),
           subtitle: 'Omset - modal',
-          badgeLabel: 'Owner',
+          badgeLabel: '',
           icon: Icons.trending_up_rounded,
-          accentColor: AppColors.statusAvailable,
-          iconBgColor: AppColors.statusAvailableBg,
+          accentColor: AppColors.coralRedDark,
+          iconBgColor: AppColors.peachLight,
           isPlaceholder: false,
         ),
       );
@@ -499,23 +497,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       report: _report,
     );
 
+    // Palet muted selaras identitas Thriftivy (coral, peach, dark brown).
     final stockStatuses = <StockStatusItem>[
       StockStatusItem(
         label: 'Available',
         count: counts.available,
-        color: AppColors.statusAvailable,
-        backgroundColor: AppColors.statusAvailableBg,
+        color: Color(0xFFD97D6A),
+        backgroundColor: AppColors.peachLight,
       ),
       StockStatusItem(
         label: 'Booked',
         count: counts.booked,
-        color: AppColors.statusBooked,
-        backgroundColor: AppColors.statusBookedBg,
+        color: Color(0xFFE7B896),
+        backgroundColor: AppColors.cream,
       ),
       StockStatusItem(
         label: 'Sold',
         count: counts.sold,
-        color: AppColors.statusSold,
+        color: Color(0xFF6B514B),
         backgroundColor: AppColors.statusSoldBg,
       ),
     ];
@@ -575,12 +574,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                         const SizedBox(height: AppConstants.sectionSpacing),
                       ],
-                      SectionHeader(
-                        title: 'Ringkasan Operasional',
-                        badgeText: isLocal ? 'Data Lokal' : 'Database',
-                        badgeColor: AppColors.coralRedDark,
-                        badgeBackgroundColor: AppColors.peachLight,
-                      ),
+                      const SectionHeader(title: 'Ringkasan Operasional'),
                       const SizedBox(height: 12),
                       if (_errorMessage != null)
                         _buildDashboardError()
@@ -593,20 +587,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               .toList(),
                         ),
                       const SizedBox(height: AppConstants.sectionSpacing),
-                      SectionHeader(
-                        title: 'Status Stok Thrift',
-                        badgeText: isLocal ? 'Data Lokal' : 'Database',
-                      ),
+                      const SectionHeader(title: 'Status Stok Thrift'),
                       const SizedBox(height: 12),
                       StockStatusCard(
                         statuses: stockStatuses,
                         totalCount: counts.total,
                       ),
                       const SizedBox(height: AppConstants.sectionSpacing),
-                      const SectionHeader(
-                        title: 'Modul & Roadmap Aplikasi',
-                        badgeText: 'Status Fitur',
-                      ),
+                      const SectionHeader(title: 'Modul & Roadmap Aplikasi'),
                       const SizedBox(height: 12),
                       _buildResponsiveGrid(
                         columns: moduleColumns,

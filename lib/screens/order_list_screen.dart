@@ -309,7 +309,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
             children: [
               const Text('Pesanan', style: AppStyles.headlineLarge),
               Text(
-                '${_allOrders.length} data order tersimpan lokal',
+                '${_allOrders.length} data order tersimpan',
                 style: AppStyles.bodySmall,
               ),
             ],
@@ -416,9 +416,7 @@ class _OrderListScreenState extends State<OrderListScreen> {
                   const SizedBox(height: 14),
                   _buildSearchBar(),
                   const SizedBox(height: 12),
-                  _buildStatusFilterChips(),
-                  const SizedBox(height: 8),
-                  _buildPaymentFilterChips(),
+                  _buildFilterDropdowns(),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -639,7 +637,17 @@ class _OrderListScreenState extends State<OrderListScreen> {
     );
   }
 
-  Widget _buildStatusFilterChips() {
+  Widget _buildFilterDropdowns() {
+    return Row(
+      children: [
+        Expanded(child: _buildStatusFilterDropdown()),
+        const SizedBox(width: 10),
+        Expanded(child: _buildPaymentFilterDropdown()),
+      ],
+    );
+  }
+
+  Widget _buildStatusFilterDropdown() {
     final options = <OrderStatus?>[
       null,
       OrderStatus.pending,
@@ -647,102 +655,178 @@ class _OrderListScreenState extends State<OrderListScreen> {
       OrderStatus.cancelled,
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: options.map((status) {
-          final isSelected = _selectedStatus == status;
-          final labelText = status == null ? 'Semua' : status.label;
-          final count = _countByStatus(status);
-          final chipKey = Key(
-            'order_filter_${status == null ? 'all' : status.name}',
-          );
-
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              key: chipKey,
-              selected: isSelected,
-              showCheckmark: false,
-              selectedColor: AppColors.coralRed,
-              backgroundColor: AppColors.pureWhite,
-              side: BorderSide(
-                color: isSelected ? AppColors.coralRed : AppColors.warmBorder,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
-              ),
-              label: Text(
-                '$labelText ($count)',
-                style: AppStyles.labelBadge.copyWith(
-                  fontSize: 12,
-                  color: isSelected ? AppColors.pureWhite : AppColors.darkBrown,
-                ),
-              ),
-              onSelected: (_) {
-                setState(() {
-                  _selectedStatus = status;
-                  _applyFilters();
-                });
-              },
+    return _buildFilterDropdownField<OrderStatus?>(
+      dropdownKey: const Key('order_status_filter_dropdown'),
+      label: 'Status Order',
+      value: _selectedStatus,
+      isActive: _selectedStatus != null,
+      activeBorderColor: AppColors.coralRed,
+      items: options.map((status) {
+        final labelText = status == null ? 'Semua' : status.label;
+        final count = _countByStatus(status);
+        final itemKey = Key(
+          'order_filter_${status == null ? 'all' : status.name}',
+        );
+        return DropdownMenuItem<OrderStatus?>(
+          key: itemKey,
+          value: status,
+          child: Text(
+            '$labelText ($count)',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppStyles.bodyMedium.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.darkBrown,
             ),
-          );
-        }).toList(),
-      ),
+          ),
+        );
+      }).toList(),
+      selectedLabels: options
+          .map(
+            (status) =>
+                '${status == null ? 'Semua' : status.label} (${_countByStatus(status)})',
+          )
+          .toList(),
+      onChanged: (status) {
+        setState(() {
+          _selectedStatus = status;
+          _applyFilters();
+        });
+      },
     );
   }
 
-  Widget _buildPaymentFilterChips() {
+  Widget _buildPaymentFilterDropdown() {
     final options = <PaymentStatus?>[
       null,
       PaymentStatus.unpaid,
       PaymentStatus.paid,
     ];
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: options.map((status) {
-          final isSelected = _selectedPaymentStatus == status;
-          final labelText = status == null ? 'Semua' : status.label;
-          final count = status == null
-              ? _allOrders.length
-              : _countByPaymentStatus(status);
-          final chipKey = Key(
-            'order_payment_filter_${status == null ? 'all' : status.name}',
-          );
+    return _buildFilterDropdownField<PaymentStatus?>(
+      dropdownKey: const Key('order_payment_filter_dropdown'),
+      label: 'Pembayaran',
+      value: _selectedPaymentStatus,
+      isActive: _selectedPaymentStatus != null,
+      activeBorderColor: AppColors.darkBrown,
+      items: options.map((status) {
+        final labelText = status == null ? 'Semua' : status.label;
+        final count = status == null
+            ? _allOrders.length
+            : _countByPaymentStatus(status);
+        final itemKey = Key(
+          'order_payment_filter_${status == null ? 'all' : status.name}',
+        );
+        return DropdownMenuItem<PaymentStatus?>(
+          key: itemKey,
+          value: status,
+          child: Text(
+            '$labelText ($count)',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppStyles.bodyMedium.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.darkBrown,
+            ),
+          ),
+        );
+      }).toList(),
+      selectedLabels: options.map((status) {
+        final labelText = status == null ? 'Semua' : status.label;
+        final count = status == null
+            ? _allOrders.length
+            : _countByPaymentStatus(status);
+        return '$labelText ($count)';
+      }).toList(),
+      onChanged: (status) {
+        setState(() {
+          _selectedPaymentStatus = status;
+          _applyFilters();
+        });
+      },
+    );
+  }
 
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              key: chipKey,
-              selected: isSelected,
-              showCheckmark: false,
-              selectedColor: AppColors.darkBrown,
-              backgroundColor: AppColors.pureWhite,
-              side: BorderSide(
-                color: isSelected ? AppColors.darkBrown : AppColors.warmBorder,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppStyles.badgeRadius),
-              ),
-              label: Text(
-                'Bayar $labelText ($count)',
-                style: AppStyles.labelBadge.copyWith(
-                  fontSize: 12,
-                  color: isSelected ? AppColors.pureWhite : AppColors.darkBrown,
+  Widget _buildFilterDropdownField<T>({
+    required Key dropdownKey,
+    required String label,
+    required T value,
+    required bool isActive,
+    required Color activeBorderColor,
+    required List<DropdownMenuItem<T>> items,
+    required List<String> selectedLabels,
+    required ValueChanged<T?> onChanged,
+  }) {
+    final borderColor = isActive ? activeBorderColor : AppColors.warmBorder;
+    final borderSide = BorderSide(
+      color: borderColor,
+      width: isActive ? 1.2 : 1,
+    );
+
+    return DropdownButtonFormField<T>(
+      key: dropdownKey,
+      value: value,
+      isExpanded: true,
+      dropdownColor: AppColors.pureWhite,
+      borderRadius: BorderRadius.circular(14),
+      icon: const Icon(
+        Icons.keyboard_arrow_down_rounded,
+        size: 20,
+        color: AppColors.brownMuted,
+      ),
+      style: AppStyles.bodyMedium.copyWith(
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        color: AppColors.darkBrown,
+      ),
+      selectedItemBuilder: (context) => selectedLabels
+          .map(
+            (text) => Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppStyles.bodyMedium.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.darkBrown,
                 ),
               ),
-              onSelected: (_) {
-                setState(() {
-                  _selectedPaymentStatus = status;
-                  _applyFilters();
-                });
-              },
             ),
-          );
-        }).toList(),
+          )
+          .toList(),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: AppStyles.bodySmall.copyWith(
+          color: isActive ? activeBorderColor : AppColors.brownMuted,
+          fontWeight: FontWeight.w600,
+        ),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        filled: true,
+        fillColor: AppColors.pureWhite,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: borderSide,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: borderSide,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.coralRed, width: 1.5),
+        ),
       ),
+      items: items,
+      onChanged: onChanged,
     );
   }
 

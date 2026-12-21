@@ -328,7 +328,7 @@ class _BookingListScreenState extends State<BookingListScreen> {
             children: [
               const Text('Daftar Booking', style: AppStyles.headlineLarge),
               Text(
-                '${_allBookings.length} data booking tersimpan lokal',
+                '${_allBookings.length} data booking tersimpan',
                 style: AppStyles.bodySmall,
               ),
             ],
